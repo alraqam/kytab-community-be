@@ -7,6 +7,7 @@ import { Container, PageShell } from "@/components/layout";
 import { ButtonLink, Chip, EmptyState, SearchBar, Segmented } from "@/components/ui";
 import { api, type ClubDiscoveryParams } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
+import { useSession } from "@/lib/auth/session";
 import { useClubRelations } from "@/lib/clubs/use-relations";
 import { ClubCard, ClubCardSkeleton } from "./club-card";
 import { InviteCodeModal } from "./invite-code-modal";
@@ -20,7 +21,7 @@ const HERO_GENRES = [
   { slug: "sheriyat", label: "She'riyat" },
 ];
 
-type Tab = "popular" | "newest" | "open" | "closed" | "most_active";
+type Tab = "popular" | "newest" | "open" | "closed" | "most_active" | "mine";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "popular", label: "Mashhur" },
@@ -30,7 +31,10 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "most_active", label: "Eng faol" },
 ];
 
-function tabParams(tab: Tab): Pick<ClubDiscoveryParams, "sort" | "types"> {
+const MINE_TAB: { value: Tab; label: string } = { value: "mine", label: "Mening klublarim" };
+
+function tabParams(tab: Tab): Pick<ClubDiscoveryParams, "sort" | "types" | "mine"> {
+  if (tab === "mine") return { sort: "popular", mine: true };
   if (tab === "open") return { sort: "popular", types: ["public"] };
   if (tab === "closed") return { sort: "popular", types: ["private"] };
   return { sort: tab };
@@ -44,13 +48,18 @@ export function DiscoverClubs() {
   const [tab, setTab] = useState<Tab>("popular");
   const [invite, setInvite] = useState(false);
   const { relationOf, loading: relLoading } = useClubRelations();
+  const { status } = useSession();
+  const tabs = status === "authenticated" ? [...TABS, MINE_TAB] : TABS;
 
   const clubs = useQuery(
     () => api.clubs.discover({ ...tabParams(tab), genres: genre ? [genre] : [], size_per_page: 6 }),
     [tab, genre],
   );
 
-  const catalogHref = genre ? `/davra/katalog?janr=${genre}` : "/davra/katalog";
+  const catalogParams = new URLSearchParams();
+  if (genre) catalogParams.set("janr", genre);
+  if (tab === "mine") catalogParams.set("mening", "1");
+  const catalogHref = catalogParams.size ? `/davra/katalog?${catalogParams}` : "/davra/katalog";
 
   return (
     <PageShell
@@ -83,7 +92,7 @@ export function DiscoverClubs() {
     >
       <Container className="pt-8 sm:pt-12">
         <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-          <Segmented label="Klublarni saralash" options={TABS} value={tab} onChange={setTab} className="max-w-full" />
+          <Segmented label="Klublarni saralash" options={tabs} value={tab} onChange={setTab} className="max-w-full" />
           <ButtonLink href="/davra/yangi" variant="dark" size="lg" leftIcon={<Plus className="size-4" />} className="h-14 shrink-0">
             Klub yaratish
           </ButtonLink>
@@ -97,8 +106,8 @@ export function DiscoverClubs() {
 
         {clubs.data && clubs.data.items.length === 0 && (
           <EmptyState
-            title="Bu bo'limda klub yo'q"
-            description="Boshqa janrni tanlang yoki o'zingiz klub oching."
+            title={tab === "mine" ? "Siz hali hech qaysi klubda emassiz" : "Bu bo'limda klub yo'q"}
+            description={tab === "mine" ? "Klublarni ko'rib chiqing va qo'shiling yoki o'zingiz klub oching." : "Boshqa janrni tanlang yoki o'zingiz klub oching."}
             action={<ButtonLink href="/davra/yangi">Klub yaratish</ButtonLink>}
           />
         )}

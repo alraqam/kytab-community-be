@@ -20,6 +20,8 @@ export interface ClubDiscoveryParams {
   languages?: string[]; // "uz" | "ru" | "en"
   size?: ClubSizeFilter;
   activeThisWeek?: boolean;
+  /** Only clubs the current user is a member of ("Mening klublarim"); includes secret ones. */
+  mine?: boolean;
   sort?: ClubSort;
   page?: number;
   size_per_page?: number;

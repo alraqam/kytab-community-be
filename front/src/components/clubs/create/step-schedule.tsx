@@ -54,11 +54,11 @@ export function StepSchedule({ draft, set, showErrors }: StepScheduleProps) {
         <Input
           label="Betlar soni"
           type="number"
-          min={1}
+          min={0}
           inputMode="numeric"
           value={book.pages}
           onChange={(e) => {
-            const pages = Math.max(1, Number(e.target.value) || 1);
+            const pages = Math.max(0, Number(e.target.value) || 0);
             set({ book: { ...book, pages } });
             regenerate({}, pages);
           }}

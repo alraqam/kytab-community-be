@@ -18,6 +18,8 @@ interface JoinButtonProps {
   block?: boolean;
   /** Where to go after joining an open club (default: the club page). */
   redirectOnJoin?: boolean;
+  /** On a blue hero the default primary/soft buttons disappear; "hero" makes them white. */
+  tone?: "default" | "hero";
   className?: string;
 }
 
@@ -27,7 +29,7 @@ interface JoinButtonProps {
  * member → "Klubga o'tish", request sent → disabled "So'rov yuborildi".
  * Guests are sent to sign in first.
  */
-export function JoinButton({ club, relation, onJoined, size = "md", block, redirectOnJoin = true, className }: JoinButtonProps) {
+export function JoinButton({ club, relation, onJoined, size = "md", block, redirectOnJoin = true, tone = "default", className }: JoinButtonProps) {
   const { status } = useSession();
   const router = useRouter();
   const pathname = usePathname();
@@ -101,7 +103,7 @@ export function JoinButton({ club, relation, onJoined, size = "md", block, redir
 
   return (
     <>
-      <Button variant={closed ? "soft" : "primary"} size={size} block={block} className={className} loading={busy && !modal} onClick={start}>
+      <Button variant={tone === "hero" ? "white" : closed ? "soft" : "primary"} size={size} block={block} className={className} loading={busy && !modal} onClick={start}>
         {closed ? "So'rov yuborish" : "Qo'shilish"}
       </Button>
       <JoinRequestModal

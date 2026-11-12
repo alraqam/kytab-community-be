@@ -12,6 +12,8 @@ export interface CatalogState {
   languages: string[];
   size: ClubSizeFilter;
   active: boolean;
+  /** "Mening klublarim", picked in the sort dropdown. */
+  mine: boolean;
   sort: ClubSort;
   page: number;
 }
@@ -33,6 +35,7 @@ export function parseCatalog(sp: URLSearchParams): CatalogState {
     languages: list(sp.get("til")),
     size: SIZES.includes(size) ? size : "any",
     active: sp.get("faol") === "1",
+    mine: sp.get("mening") === "1",
     sort: SORTS.includes(sort) ? sort : "popular",
     page: Math.max(1, Number(sp.get("sahifa")) || 1),
   };
@@ -46,6 +49,7 @@ export function catalogQuery(s: CatalogState): string {
   if (s.languages.length) sp.set("til", s.languages.join(","));
   if (s.size !== "any") sp.set("azolar", s.size);
   if (s.active) sp.set("faol", "1");
+  if (s.mine) sp.set("mening", "1");
   if (s.sort !== "popular") sp.set("tartib", s.sort);
   if (s.page > 1) sp.set("sahifa", String(s.page));
   const q = sp.toString();
@@ -60,6 +64,7 @@ export function toDiscoveryParams(s: CatalogState): ClubDiscoveryParams {
     languages: s.languages,
     size: s.size,
     activeThisWeek: s.active,
+    mine: s.mine,
     sort: s.sort,
     page: s.page,
     size_per_page: CATALOG_PAGE_SIZE,

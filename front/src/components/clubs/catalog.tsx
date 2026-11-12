@@ -7,6 +7,7 @@ import { BackLink, Container, PageShell } from "@/components/layout";
 import { Button, ButtonLink, Card, EmptyState, Modal, Pagination, SearchBar } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
+import { useSession } from "@/lib/auth/session";
 import { activeFilterCount, catalogQuery, parseCatalog, toDiscoveryParams, type CatalogState } from "@/lib/clubs/catalog-params";
 import { LANGUAGES } from "@/lib/clubs/labels";
 import { useClubRelations } from "@/lib/clubs/use-relations";
@@ -30,6 +31,7 @@ export function ClubCatalog() {
   const [query, setQuery] = useState(state.q);
   const [sheet, setSheet] = useState(false);
   const { relationOf, loading: relLoading } = useClubRelations();
+  const { status } = useSession();
 
   const genres = useQuery(() => api.genres.list(), []);
   const total = useQuery(() => api.clubs.discover({ size_per_page: 1 }).then((r) => r.total_items), []);
@@ -112,23 +114,25 @@ export function ClubCatalog() {
                   <span className="sr-only">filtrini olib tashlash</span>
                 </button>
               ))}
-              <div className="ml-auto flex items-center gap-3">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="lg:hidden"
-                  leftIcon={<SlidersHorizontal className="size-4" />}
+              <div className="flex w-full items-center gap-3 sm:ml-auto sm:w-auto">
+                {/* Same look as the sort dropdown next to it. */}
+                <button
+                  type="button"
                   onClick={() => setSheet(true)}
+                  className="inline-flex h-11 flex-1 items-center justify-center sm:w-44 sm:flex-none gap-2 rounded-full bg-surface px-5 text-[0.9375rem] font-medium text-ink shadow-card hover:bg-surface-muted lg:hidden"
                 >
+                  <SlidersHorizontal className="size-4" aria-hidden />
                   Filtrlar{filterCount ? ` · ${filterCount}` : ""}
-                </Button>
-                <label className="flex items-center gap-3 text-[0.9375rem] text-muted">
-                  <span className="hidden sm:inline">Saralash</span>
-                  <span className="relative">
+                </button>
+                <span className="relative flex-1 sm:flex-none">
                     <select
-                      value={state.sort}
-                      onChange={(e) => update({ sort: e.target.value as CatalogState["sort"], page: 1 })}
-                      className="h-11 cursor-pointer appearance-none rounded-full bg-surface pr-10 pl-5 text-[0.9375rem] font-medium text-ink shadow-card focus:outline-none"
+                      value={state.mine ? "mine" : state.sort}
+                      onChange={(e) =>
+                        e.target.value === "mine"
+                          ? update({ mine: true, page: 1 })
+                          : update({ mine: false, sort: e.target.value as CatalogState["sort"], page: 1 })
+                      }
+                      className="h-11 w-full cursor-pointer sm:w-44 appearance-none rounded-full bg-surface pr-10 pl-5 text-[0.9375rem] font-medium text-ink shadow-card focus:outline-none"
                       aria-label="Saralash"
                     >
                       {SORT_OPTIONS.map((o) => (
@@ -136,12 +140,12 @@ export function ClubCatalog() {
                           {o.label}
                         </option>
                       ))}
+                      {(status === "authenticated" || state.mine) && <option value="mine">Mening klublarim</option>}
                     </select>
                     <svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-ink" fill="none" stroke="currentColor" strokeWidth="2">
                       <path d="m6 9 6 6 6-6" />
                     </svg>
-                  </span>
-                </label>
+                </span>
               </div>
             </div>
 

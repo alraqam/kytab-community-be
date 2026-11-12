@@ -9,15 +9,11 @@ import type {
   GetClub,
   GetEdition,
   GetMembership,
-  GetMilestone,
-  GetPollResult,
   GetProfile,
-  GetReadingSession,
   InviteLanding,
   InviteLink,
   InviteLinkStatus,
   LoginResult,
-  PostOrPartial,
   Token,
 } from "@/lib/api/types";
 import { languageCodes } from "@/lib/clubs/labels";
@@ -30,21 +26,14 @@ import {
   MOCK_RECOVERY_CODE,
   type MockAccount,
 } from "./accounts";
+import { mockActivities, mockClubAdmin, mockSessions, mockThreads } from "./club-room";
 import { mockDb, mutate, nextId, type MockInviteRow, type MockState } from "./db";
 import {
-  seedCandidates,
-  seedEvents,
   seedFeed,
-  seedFinishedMilestoneIndex,
   seedGenres,
-  seedMilestones,
   seedPageCounts,
-  seedPolls,
-  seedPosts,
   seedProfile,
-  seedThreads,
   seedUsers,
-  seedVotes,
   seedWorks,
 } from "./seed";
 
@@ -96,13 +85,6 @@ function current(): MockAccount | null {
 }
 
 const currentUserId = () => mockAccounts.currentId ?? 0;
-
-/** In mocks the current user can open milestone threads up to the one they are reading. */
-function milestoneUnlocked(milestoneId: number | null): boolean {
-  if (milestoneId == null) return true;
-  const m = seedMilestones.find((x) => x.id === milestoneId);
-  return !!m && m.order_index <= seedFinishedMilestoneIndex + 1;
-}
 
 /** Mock adapter. See mocks/accounts.ts for the logins it accepts. */
 export const mockApi: Api = {
@@ -423,80 +405,11 @@ export const mockApi: Api = {
     list: () => reply(seedGenres),
   },
 
-  sessions: {
-    active: (clubId) => reply(mockDb().sessions.find((s) => s.club_id === clubId && s.status === "active") ?? null),
-    milestones: (_clubId, sessionId) =>
-      reply(mockDb().milestones.filter((m) => m.session_id === sessionId).sort((x, y) => x.order_index - y.order_index)),
-    create(clubId, { work_id, deadline }) {
-      const me = current();
-      if (!me) return fail(401, "Not authenticated");
-      if (!isManager(clubId)) return fail(403, "Only the owner or moderators can start a session");
-      const work = seedWorks.find((w) => w.id === work_id);
-      if (!work) return fail(404, "Work not found");
-      const session = mutate((db) => {
-        const s: GetReadingSession = {
-          id: nextId(db),
-          club_id: clubId,
-          club_name: db.clubs.find((c) => c.id === clubId)?.name ?? null,
-          work_id,
-          work_title: work.canonical_title,
-          deadline,
-          status: "active",
-          created_by_id: me.id,
-          created_by_username: me.username,
-          completed_at: null,
-          created_at: new Date().toISOString(),
-        };
-        db.sessions.push(s);
-        db.extras[clubId].workId = work_id;
-        return s;
-      });
-      return reply(session);
-    },
-    createMilestone(clubId, sessionId, body) {
-      if (!isManager(clubId)) return fail(403, "Only the owner or moderators can edit the schedule");
-      const m = mutate((db) => {
-        const now = new Date().toISOString();
-        const row: GetMilestone = { id: nextId(db), session_id: sessionId, ...body, created_at: now, updated_at: now };
-        db.milestones.push(row);
-        return row;
-      });
-      return reply(m);
-    },
-  },
-
-  threads: {
-    general: (clubId) => reply(clubId === 1 ? seedThreads.filter((t) => t.is_general) : []),
-    forMilestone: (_clubId, _sessionId, milestoneId) => reply(seedThreads.filter((t) => t.milestone_id === milestoneId)),
-    posts(thread) {
-      const unlocked = milestoneUnlocked(thread.milestone_id);
-      const posts: PostOrPartial[] = seedPosts
-        .filter((p) => p.thread_id === thread.id)
-        .map((p) => {
-          if (unlocked) return p;
-          const { body: _body, ...partial } = p;
-          void _body;
-          return partial;
-        });
-      return reply(posts);
-    },
-  },
-
-  activities: {
-    futureEvents: (clubId) => reply(seedEvents.filter((e) => e.club_id === clubId)),
-    activePoll: (clubId) => reply(seedPolls.find((p) => p.club_id === clubId && p.status === "active") ?? null),
-    pollResults(_clubId, pollId) {
-      const results: GetPollResult[] = seedCandidates
-        .filter((c) => c.poll_id === pollId)
-        .map((c) => ({
-          candidate_id: c.id,
-          work_id: c.work_id,
-          work_title: c.work_title,
-          vote_count: seedVotes.filter((v) => v.candidate_id === c.id).length,
-        }));
-      return reply(results);
-    },
-  },
+  // Club room (phases 3–5): see mocks/club-room.ts.
+  sessions: mockSessions,
+  threads: mockThreads,
+  activities: mockActivities,
+  clubAdmin: mockClubAdmin,
 
   works: {
     list: () => reply(seedWorks),
@@ -525,7 +438,7 @@ export const mockApi: Api = {
           language: w.primary_language ?? "uz",
           publisher: null,
           published_year: null,
-          pages_count: seedPageCounts[workId] ?? 300,
+          pages_count: seedPageCounts[workId] ?? null,
           isbn: null,
           cover_url: null,
           google_books_id: "",
@@ -663,10 +576,11 @@ function matchesSize(count: number, size: ClubDiscoveryParams["size"]): boolean 
 }
 
 function discover(params: ClubDiscoveryParams): ClubDiscoveryResult {
-  const { q = "", types = [], genres = [], languages = [], size = "any", activeThisWeek = false, sort = "popular", page = 1, size_per_page = 6 } = params;
+  const { q = "", types = [], genres = [], languages = [], size = "any", activeThisWeek = false, mine = false, sort = "popular", page = 1, size_per_page = 6 } = params;
   const term = q.trim().toLowerCase();
+  const myIds = new Set(mockDb().memberships.filter((m) => m.user_id === currentUserId()).map((m) => m.club_id));
   const cards = mockDb()
-    .clubs.filter((c) => c.club_type !== "secret" && !c.is_archived)
+    .clubs.filter((c) => !c.is_archived && (mine ? myIds.has(c.id) : c.club_type !== "secret"))
     .map(toCard);
 
   const base = cards.filter(

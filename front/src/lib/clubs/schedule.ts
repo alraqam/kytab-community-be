@@ -35,6 +35,7 @@ export function buildSchedule(totalPages: number, stages: number, start: ISODate
 
 /** Problems that block saving, or null. */
 export function scheduleError(rows: DraftMilestone[], totalPages: number): string | null {
+  if (totalPages <= 0) return "Kitobning betlar sonini kiriting";
   for (let i = 0; i < rows.length; i++) {
     const prevPage = i === 0 ? 0 : rows[i - 1].endPage;
     if (!Number.isFinite(rows[i].endPage) || rows[i].endPage <= prevPage) return `${rows[i].label}: oxirgi bet oldingisidan katta bo'lsin`;

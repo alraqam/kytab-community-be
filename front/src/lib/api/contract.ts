@@ -7,8 +7,6 @@ import type {
   ClubRelation,
   CreateClub,
   CreateInviteLink,
-  CreateMilestone,
-  CreateReadingSession,
   GetEdition,
   GetGenre,
   GetInvitation,
@@ -22,27 +20,21 @@ import type {
   OAuthProvider,
   ResetPassword,
   FeedItem,
-  GetClubEvent,
   GetClubPreview,
   GetClub,
   GetMembership,
-  GetMilestone,
   GetNotification,
-  GetPollResult,
   GetProfile,
-  GetReadingSession,
-  GetThread,
-  GetVotingPoll,
   GetWork,
   LoginCredentials,
   LoginResult,
   PageRequest,
   PageResult,
-  PostOrPartial,
   Token,
   TwoFactorVerify,
   UserRegister,
 } from "./types";
+import type { ActivitiesApi, ClubAdminApi, SessionsApi, ThreadsApi } from "./contract-club";
 
 /**
  * The API surface the UI talks to. Both adapters (real HTTP and mocks)
@@ -118,23 +110,11 @@ export interface Api {
   genres: {
     list(): Promise<GetGenre[]>;
   };
-  sessions: {
-    active(clubId: number): Promise<GetReadingSession | null>;
-    milestones(clubId: number, sessionId: number): Promise<GetMilestone[]>;
-    create(clubId: number, body: CreateReadingSession): Promise<GetReadingSession>;
-    createMilestone(clubId: number, sessionId: number, body: CreateMilestone): Promise<GetMilestone>;
-  };
-  threads: {
-    general(clubId: number): Promise<GetThread[]>;
-    forMilestone(clubId: number, sessionId: number, milestoneId: number): Promise<GetThread[]>;
-    /** Posts of a thread. Gated posts come back without `body`. */
-    posts(thread: GetThread, clubId: number): Promise<PostOrPartial[]>;
-  };
-  activities: {
-    futureEvents(clubId: number): Promise<GetClubEvent[]>;
-    activePoll(clubId: number): Promise<GetVotingPoll | null>;
-    pollResults(clubId: number, pollId: number): Promise<GetPollResult[]>;
-  };
+  sessions: SessionsApi;
+  threads: ThreadsApi;
+  activities: ActivitiesApi;
+  /** Club management (owner/moderators), leaving and reporting. Phases 3–5. */
+  clubAdmin: ClubAdminApi;
   works: {
     list(): Promise<GetWork[]>;
     search(q: string): Promise<GetWork[]>;

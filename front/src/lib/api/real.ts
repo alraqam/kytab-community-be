@@ -1,5 +1,6 @@
 import type { Api } from "./contract";
 import { request, tokens } from "./http";
+import { realActivities, realClubAdmin, realSessions, realThreads } from "./real-club";
 import type {
   AuthUser,
   ClubCard,
@@ -13,38 +14,17 @@ import type {
   GetConsent,
   GetLegalDocument,
   GetClub,
-  GetClubEvent,
   GetClubPreview,
   GetMembership,
-  GetMilestone,
   GetNotification,
-  GetPollResult,
   GetProfile,
-  GetReadingSession,
-  GetThread,
-  GetVotingPoll,
   GetWork,
   LoginResult,
   PageResult,
-  PostOrPartial,
   Token,
 } from "./types";
-import { ApiError } from "./http";
 import { mockApi } from "@/lib/mocks/adapter";
 import { languageCodes } from "@/lib/clubs/labels";
-
-/** Returns null instead of throwing on 404 (e.g. "no active poll"). */
-async function orNull<T>(p: Promise<T>): Promise<T | null> {
-  try {
-    return await p;
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null;
-    throw e;
-  }
-}
-
-const milestoneBase = (clubId: number, sessionId: number, milestoneId: number) =>
-  `/clubs/${clubId}/sessions/${sessionId}/milestone/${milestoneId}`;
 
 /** Talks to the FastAPI backend under /api/v1. */
 export const realApi: Api = {
@@ -151,37 +131,11 @@ export const realApi: Api = {
     list: () => request<GetGenre[]>("/genres/"),
   },
 
-  sessions: {
-    async active(clubId) {
-      const list = await orNull(request<GetReadingSession[]>(`/clubs/${clubId}/sessions/active`));
-      return list?.[0] ?? null;
-    },
-    milestones: (clubId, sessionId) =>
-      request<GetMilestone[]>(`/clubs/${clubId}/sessions/${sessionId}/milestone/`),
-    create: (clubId, body) => request<GetReadingSession>(`/clubs/${clubId}/sessions/`, { method: "POST", body }),
-    createMilestone: (clubId, sessionId, body) =>
-      request<GetMilestone>(`/clubs/${clubId}/sessions/${sessionId}/milestone/`, { method: "POST", body }),
-  },
-
-  threads: {
-    general: (clubId) => request<GetThread[]>(`/clubs/${clubId}/thread/`),
-    forMilestone: (clubId, sessionId, milestoneId) =>
-      request<GetThread[]>(`${milestoneBase(clubId, sessionId, milestoneId)}/thread/`),
-    posts(thread, clubId) {
-      if (thread.is_general || thread.milestone_id == null || thread.session_id == null) {
-        return request<PostOrPartial[]>(`/clubs/${clubId}/thread/${thread.id}/post/`);
-      }
-      return request<PostOrPartial[]>(
-        `${milestoneBase(clubId, thread.session_id, thread.milestone_id)}/thread/${thread.id}/post/`,
-      );
-    },
-  },
-
-  activities: {
-    futureEvents: (clubId) => request<GetClubEvent[]>(`/clubs/${clubId}/events/future`),
-    activePoll: (clubId) => orNull(request<GetVotingPoll>(`/clubs/${clubId}/poll/active`)),
-    pollResults: (clubId, pollId) => request<GetPollResult[]>(`/clubs/${clubId}/poll/${pollId}/results`),
-  },
+  // Club room (phases 3–5): see real-club.ts.
+  sessions: realSessions,
+  threads: realThreads,
+  activities: realActivities,
+  clubAdmin: realClubAdmin,
 
   works: {
     list: () => request<GetWork[]>("/works/"),
@@ -239,10 +193,13 @@ function toCard(club: GetClub, preview?: GetClubPreview): ClubCard {
  * [pending backend] "Shu hafta faol" and "Eng faol" need activity data; they are ignored.
  */
 async function discoverReal(params: ClubDiscoveryParams): Promise<ClubDiscoveryResult> {
-  const { q, types = [], genres = [], languages = [], size = "any", sort = "popular", page = 1, size_per_page = 6 } = params;
-  const all = await request<GetClub[]>("/clubs/public", {
+  const { q, types = [], genres = [], languages = [], size = "any", mine = false, sort = "popular", page = 1, size_per_page = 6 } = params;
+  const listed = await request<GetClub[]>("/clubs/public", {
     query: { q: q?.trim() || undefined, order_by: sort === "newest" ? "-created_at" : undefined },
   });
+  // "Mening klublarim": the public list filtered by my memberships (secret clubs are not in it). [pending backend]
+  const myIds = mine ? new Set((await request<GetMembership[]>("/membership/")).map((m) => m.club_id)) : null;
+  const all = myIds ? listed.filter((c) => myIds.has(c.id)) : listed;
   const fits = (n: number) => (size === "lt20" ? n < 20 : size === "20to100" ? n >= 20 && n <= 100 : size === "gt100" ? n > 100 : true);
   const base = all.filter((c) => (genres.length === 0 || c.genres.some((g) => genres.includes(g.slug))) && fits(c.member_count));
   const byType = (c: GetClub) => types.length === 0 || types.includes(c.club_type as "public" | "private");

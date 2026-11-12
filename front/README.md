@@ -67,6 +67,10 @@ src/
 - **Routes** are Uzbek slugs: `/davra` (clubs), `/kitoblar` (catalog), `/javon` (shelf),
   `/davra/katalog`, `/davra/yangi`, `/davra/[clubId]`, `/davra/t/[code]` (invite links),
   `/kirish`, `/royxatdan-otish`, `/parolni-tiklash`, `/shartlar`, `/maxfiylik`, `/qoidalar`.
+  Club room (`app/(clubs)/davra/[clubId]/`, one `ClubRoomProvider` in its layout): `muhokamalar`,
+  `muhokamalar/yangi`, `muhokamalar/[threadId]`, `sorovnoma`, `uchrashuvlar`, `uchrashuvlar/[eventId]`,
+  `tarix`; owner/moderators: `azolar`, `jadval`, `sozlamalar` (owner), `shikoyatlar`. Club-room API is
+  `lib/api/contract-club.ts` (+ `real-club.ts`, `mocks/club-room*.ts`, mock key `kd.mock.club.v2`).
   Exceptions: `/verify-email`, `/password_reset` and `/club_invite` must keep these paths because
   the backend builds them into emails (`FRONTEND_URL/verify-email?token=…`).
 - **Pending backend features** use types from `lib/api/types/pending.ts`; `real.ts` delegates them

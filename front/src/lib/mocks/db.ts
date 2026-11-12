@@ -22,6 +22,8 @@ import {
   type SeedClubExtra,
 } from "./seed";
 
+import { addExtraSharedRows, EXTRA_MARKER } from "./club-room-extra";
+
 const KEY = "kd.mock.db.v1";
 
 export interface MockInviteRow {
@@ -108,6 +110,15 @@ export function mockDb(): MockState {
     cache = raw ? (JSON.parse(raw) as MockState) : seedState();
   } catch {
     cache = seedState();
+  }
+  // Extra club-room clubs (member / moderator / non-member); added once, also to older saved states.
+  if (!cache.milestones.some((m) => m.id === EXTRA_MARKER)) {
+    addExtraSharedRows(cache);
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(cache));
+    } catch {
+      /* storage unavailable or server render */
+    }
   }
   return cache;
 }

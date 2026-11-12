@@ -31,7 +31,7 @@ export function StepBook({ draft, set, showErrors }: StepBookProps) {
 
   async function pick(w: GetWork) {
     setPicking(w.id);
-    let pages = 300;
+    let pages = 0;
     try {
       const editions = await api.works.editions(w.id);
       const best = editions.find((e) => e.is_primary && e.pages_count) ?? editions.find((e) => e.pages_count);

@@ -10,15 +10,20 @@ interface PaginationProps {
   className?: string;
 }
 
-/** 1 … 4 5 6 … 12, with numbers collapsing on narrow screens. */
-function pages(page: number, total: number): (number | "…")[] {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+/**
+ * Page numbers with "…" gaps: 1 … 4 5 6 … 12 on wide screens (siblings 1),
+ * 1 … 5 … 12 on phones (siblings 0). A gap of a single page shows that page instead.
+ */
+function pages(page: number, total: number, siblings: number, maxPlain: number): (number | "…")[] {
+  if (total <= maxPlain) return Array.from({ length: total }, (_, i) => i + 1);
   const out: (number | "…")[] = [1];
-  const start = Math.max(2, page - 1);
-  const end = Math.min(total - 1, page + 1);
-  if (start > 2) out.push("…");
+  const start = Math.max(2, page - siblings);
+  const end = Math.min(total - 1, page + siblings);
+  if (start === 3) out.push(2);
+  else if (start > 3) out.push("…");
   for (let i = start; i <= end; i++) out.push(i);
-  if (end < total - 1) out.push("…");
+  if (end === total - 2) out.push(total - 1);
+  else if (end < total - 2) out.push("…");
   out.push(total);
   return out;
 }
@@ -38,27 +43,32 @@ export function Pagination({ page, totalPages, onChange, className }: Pagination
       >
         <ChevronLeft className="size-4" />
       </button>
-      {pages(page, totalPages).map((p, i) =>
-        p === "…" ? (
-          <span key={`e${i}`} className="px-1 text-muted" aria-hidden>
-            …
-          </span>
-        ) : (
-          <button
-            key={p}
-            type="button"
-            onClick={() => onChange(p)}
-            aria-current={p === page ? "page" : undefined}
-            className={cn(
-              btn,
-              p === page ? "bg-primary text-on-dark" : "text-ink hover:bg-surface",
-              Math.abs(p - page) > 1 && p !== 1 && p !== totalPages && "hidden sm:inline-flex",
-            )}
-          >
-            {p}
-          </button>
-        ),
-      )}
+      {(
+        [
+          ["m", pages(page, totalPages, 0, 5), "contents sm:hidden"],
+          ["d", pages(page, totalPages, 1, 7), "hidden sm:contents"],
+        ] as const
+      ).map(([key, list, visibility]) => (
+        <span key={key} className={visibility}>
+          {list.map((p, i) =>
+            p === "…" ? (
+              <span key={`e${i}`} className="px-1 text-muted" aria-hidden>
+                …
+              </span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                onClick={() => onChange(p)}
+                aria-current={p === page ? "page" : undefined}
+                className={cn(btn, p === page ? "bg-primary text-on-dark" : "text-ink hover:bg-surface")}
+              >
+                {p}
+              </button>
+            ),
+          )}
+        </span>
+      ))}
       <button
         type="button"
         className={cn(btn, "bg-surface text-ink shadow-card hover:bg-surface-muted")}

@@ -10,3 +10,4 @@ export * from "./library";
 export * from "./notifications";
 export * from "./legal";
 export * from "./pending";
+export * from "./club-room";
