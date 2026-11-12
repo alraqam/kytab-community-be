@@ -1,0 +1,27 @@
+/**
+ * Shared shapes. Datetimes arrive as ISO strings; `date` fields as "YYYY-MM-DD".
+ * Mirrors backend/src/backend/core/schemas.py and catalog/books/schemas/__init__.py.
+ */
+export type ISODateTime = string;
+export type ISODate = string;
+
+/** core/schemas.py ErrorResponse */
+export interface ErrorResponse {
+  detail: string;
+}
+
+/** PageRequest */
+export interface PageRequest {
+  page?: number;
+  size?: number;
+}
+
+/** PageResult[T] */
+export interface PageResult<T> {
+  items: T[];
+  page: number;
+  size: number;
+  total_items: number;
+  total_pages: number;
+  has_next_page: boolean;
+}

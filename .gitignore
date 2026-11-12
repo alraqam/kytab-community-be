@@ -107,3 +107,7 @@ coverage/
 
 # Misc
 *.log
+
+CLAUDE.md 
+.claude/
+docs/

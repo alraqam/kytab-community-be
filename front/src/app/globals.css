@@ -1,0 +1,217 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens.
+ * Every color the UI uses comes from these variables, so a theme is just
+ * another [data-theme] block. Only "regular" is built for now; "dark" and
+ * "warm" are empty slots that fall back to regular until they are designed.
+ */
+:root,
+[data-theme="regular"] {
+  /* Surfaces */
+  --c-bg: #f9fafc;
+  --c-surface: #ffffff;
+  --c-surface-muted: #f3f6fa;
+  --c-surface-sunken: #eef3f9;
+  --c-border: #e5eaf1;
+  --c-border-strong: #d3dbe6;
+
+  /* Text */
+  --c-ink: #0f2747;
+  --c-text: #23344d;
+  --c-text-muted: #6b7687;
+  --c-text-subtle: #9aa4b2;
+  --c-on-dark: #ffffff;
+
+  /* Brand */
+  --c-primary: #1f5fa7;
+  --c-primary-hover: #194f8d;
+  --c-primary-soft: #e6f2fb;
+  --c-primary-soft-hover: #d6eaf8;
+  --c-dark: #0d2342;
+  --c-dark-hover: #16325a;
+
+  /* Accent (events, polls) */
+  --c-violet: #6a5ade;
+  --c-violet-soft: #f0eefd;
+  --c-violet-muted: #c4bbfb;
+
+  /* Status */
+  --c-success: #1d7f55;
+  --c-success-soft: #e4f5ec;
+  --c-warning: #a86512;
+  --c-warning-soft: #fdf2e1;
+  --c-danger: #c0292b;
+  --c-danger-hover: #a52123;
+  --c-danger-soft: #fdeceb;
+
+  /* Hero header */
+  --c-hero-from: #2273bd;
+  --c-hero-via: #1c5ea6;
+  --c-hero-to: #0c3460;
+  --c-hero-blob: #3f67c6;
+  --c-hero-ring: rgba(255, 255, 255, 0.07);
+  --c-on-hero-soft: rgba(255, 255, 255, 0.16);
+  --c-on-hero-soft-hover: rgba(255, 255, 255, 0.24);
+
+  /* Person avatars: soft background + strong letter, picked by name hash */
+  --c-avatar-1-bg: #e5f4ec;
+  --c-avatar-1-fg: #1d7f55;
+  --c-avatar-2-bg: #f3eaf6;
+  --c-avatar-2-fg: #7a3f8f;
+  --c-avatar-3-bg: #e6f2fb;
+  --c-avatar-3-fg: #1f5fa7;
+  --c-avatar-4-bg: #fdeee3;
+  --c-avatar-4-fg: #b0531b;
+  --c-avatar-5-bg: #eeecfd;
+  --c-avatar-5-fg: #5546c9;
+  --c-avatar-6-bg: #fbe9ee;
+  --c-avatar-6-fg: #a33a5a;
+
+  /* Club avatars and book covers: gradient pairs */
+  --c-grad-1-from: #2f86d6;
+  --c-grad-1-to: #1f5fa7;
+  --c-grad-2-from: #34507d;
+  --c-grad-2-to: #172f52;
+  --c-grad-3-from: #8d7ff2;
+  --c-grad-3-to: #6553dc;
+  --c-grad-4-from: #2f6670;
+  --c-grad-4-to: #1f4352;
+  --c-grad-5-from: #3d7d74;
+  --c-grad-5-to: #24524f;
+  --c-grad-6-from: #9b6064;
+  --c-grad-6-to: #724448;
+  --c-grad-7-from: #4f6a8c;
+  --c-grad-7-to: #2c4566;
+  --c-grad-8-from: #6b4558;
+  --c-grad-8-to: #47293a;
+
+  /* Overlay and focus */
+  --c-overlay: rgba(15, 39, 71, 0.42);
+  --c-focus: rgba(31, 95, 167, 0.35);
+
+  /* Shadows */
+  --shadow-card: 0 1px 2px rgba(15, 39, 71, 0.03), 0 10px 32px rgba(15, 39, 71, 0.05);
+  --shadow-pop: 0 18px 50px rgba(15, 39, 71, 0.16);
+  --shadow-cover: 0 10px 24px rgba(10, 30, 60, 0.28);
+}
+
+[data-theme="dark"] {
+  /* Tungi rejim: to be designed (Round 5). Falls back to regular. */
+}
+
+[data-theme="warm"] {
+  /* Iliq rejim: to be designed (Round 5). Falls back to regular. */
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), ui-serif, Georgia, serif;
+
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-surface-muted: var(--c-surface-muted);
+  --color-surface-sunken: var(--c-surface-sunken);
+  --color-border: var(--c-border);
+  --color-border-strong: var(--c-border-strong);
+
+  --color-ink: var(--c-ink);
+  --color-text: var(--c-text);
+  --color-muted: var(--c-text-muted);
+  --color-subtle: var(--c-text-subtle);
+  --color-on-dark: var(--c-on-dark);
+
+  --color-primary: var(--c-primary);
+  --color-primary-hover: var(--c-primary-hover);
+  --color-primary-soft: var(--c-primary-soft);
+  --color-primary-soft-hover: var(--c-primary-soft-hover);
+  --color-dark: var(--c-dark);
+  --color-dark-hover: var(--c-dark-hover);
+
+  --color-violet: var(--c-violet);
+  --color-violet-soft: var(--c-violet-soft);
+  --color-violet-muted: var(--c-violet-muted);
+
+  --color-success: var(--c-success);
+  --color-success-soft: var(--c-success-soft);
+  --color-warning: var(--c-warning);
+  --color-warning-soft: var(--c-warning-soft);
+  --color-danger: var(--c-danger);
+  --color-danger-hover: var(--c-danger-hover);
+  --color-danger-soft: var(--c-danger-soft);
+
+  --color-on-hero-soft: var(--c-on-hero-soft);
+  --color-on-hero-soft-hover: var(--c-on-hero-soft-hover);
+  --color-overlay: var(--c-overlay);
+
+  --radius-card: 1.75rem;
+  --radius-panel: 1.25rem;
+  --radius-field: 0.875rem;
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --shadow-cover: var(--shadow-cover);
+
+  --breakpoint-xs: 360px;
+}
+
+/*
+ * UI scale. Sizes are in rem, so the root size scales the whole interface.
+ * Media queries use the browser default, so breakpoints do not move.
+ */
+html {
+  -webkit-text-size-adjust: 100%;
+  font-size: 93.75%; /* 15px on phones */
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 87.5%; /* 14px */
+  }
+}
+
+body {
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 3px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--c-primary-soft-hover);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
