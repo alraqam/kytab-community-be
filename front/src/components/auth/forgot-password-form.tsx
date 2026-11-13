@@ -72,7 +72,7 @@ export function ForgotPasswordForm() {
 
   return (
     <>
-      <AuthHeading icon={<KeyRound />} title="Parolni tiklash" description="Hisobingizga bog'langan pochtani kiriting — tiklash havolasini yuboramiz." />
+      <AuthHeading icon={<KeyRound />} title="Parolni tiklash" description="Akkauntingizga bog'langan pochtani kiriting — tiklash havolasini yuboramiz." />
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
         {error && <Alert tone="error">{error}</Alert>}
         <Input

@@ -16,6 +16,7 @@ export class ApiError extends Error {
 
 const ACCESS_KEY = "kd.access";
 const REFRESH_KEY = "kd.refresh";
+const SESSION_KEY = "kd.session";
 
 function storage(): Storage | null {
   try {
@@ -32,13 +33,20 @@ export const tokens = {
   get refresh() {
     return storage()?.getItem(REFRESH_KEY) ?? null;
   },
-  set(t: Pick<Token, "access_token" | "refresh_token">) {
+  /** Session behind the stored tokens (marks "this device" in Sozlamalar → Xavfsizlik). */
+  get sessionId(): number | null {
+    const raw = storage()?.getItem(SESSION_KEY);
+    return raw ? Number(raw) : null;
+  },
+  set(t: Pick<Token, "access_token" | "refresh_token"> & { session_id?: number }) {
     storage()?.setItem(ACCESS_KEY, t.access_token);
     storage()?.setItem(REFRESH_KEY, t.refresh_token);
+    if (t.session_id != null) storage()?.setItem(SESSION_KEY, String(t.session_id));
   },
   clear() {
     storage()?.removeItem(ACCESS_KEY);
     storage()?.removeItem(REFRESH_KEY);
+    storage()?.removeItem(SESSION_KEY);
   },
 };
 
@@ -54,6 +62,8 @@ export interface RequestOptions {
   /** Send the access token (default true). */
   auth?: boolean;
   signal?: AbortSignal;
+  /** Resolve with the body as a Blob (file downloads) instead of parsing JSON. */
+  blob?: boolean;
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -107,7 +117,7 @@ async function readError(res: Response): Promise<ApiError> {
 }
 
 export async function request<T>(path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
-  const { method = "GET", query, body, auth = true, signal } = opts;
+  const { method = "GET", query, body, auth = true, signal, blob } = opts;
   const headers: Record<string, string> = { Accept: "application/json" };
   let payload: BodyInit | undefined;
 
@@ -128,6 +138,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}, retrie
   }
   if (!res.ok) throw await readError(res);
   if (res.status === 204) return undefined as T;
+  if (blob) return (await res.blob()) as T;
 
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;

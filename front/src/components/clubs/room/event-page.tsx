@@ -3,7 +3,7 @@
 import { CalendarDays, Link2, MapPin, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Avatar, Button, Card, DropdownMenu, EmptyState, Modal, Select, Tag, useToast } from "@/components/ui";
+import { Button, Card, DropdownMenu, EmptyState, Modal, Select, Tag, useToast } from "@/components/ui";
 import { api, ApiError, type GetClubEvent, type RSVPStatus } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
 import { authErrorMessage } from "@/lib/auth/errors";
@@ -17,6 +17,7 @@ import { RsvpButtons, useRsvps } from "./rsvp";
 import { RoomPage } from "./room-page";
 import { useClubRoom } from "./room-provider";
 import { DateTile } from "./side-cards";
+import { UserAvatar } from "@/components/social/user-avatar";
 
 const REMINDERS = [
   { value: "", label: "Eslatmasin" },
@@ -191,7 +192,7 @@ function EventView({ eventId }: { eventId: number }) {
                 const note = [role === "club_owner" ? "egasi" : role === "club_moderator" ? "moderator" : null, RSVP_NOTE[r.response]].filter(Boolean).join(" · ");
                 return (
                   <li key={r.id} className="flex items-center gap-3">
-                    <Avatar name={name(r.user_id, r.username)} size="sm" />
+                    <UserAvatar userId={r.user_id} username={r.username} name={name(r.user_id, r.username)} size="sm" />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-ink">{name(r.user_id, r.username)}</p>
                       <p className={cn("text-xs", r.response === "yes" ? "text-muted" : "text-subtle")}>{note}</p>

@@ -1,14 +1,16 @@
 "use client";
 
-import { Bell, BookMarked, LogOut, Menu, Moon, Settings, User, X } from "lucide-react";
+import { Bell, Menu, Moon, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
-import { Avatar, ButtonLink, DropdownMenu, useToast } from "@/components/ui";
+import { Avatar, ButtonLink, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
 import { useSession } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
+import { useNotificationsChanged } from "@/lib/social/events";
+import { paths } from "@/lib/social/paths";
 import { useTheme } from "@/lib/theme/theme";
 import { Container } from "./container";
 import { isActive, MAIN_NAV } from "./nav";
@@ -126,10 +128,11 @@ function IconButton({ onHero, label, children, href, onClick }: {
 }
 
 function UserArea({ onHero }: { onHero: boolean }) {
-  const { status, user, displayName, logout } = useSession();
+  const { status, user, displayName } = useSession();
   const { canSwitch } = useTheme();
   const toast = useToast();
   const unread = useQuery(() => (status === "authenticated" ? api.notifications.unreadCount() : Promise.resolve(0)), [status]);
+  useNotificationsChanged(unread.reload);
 
   const themeButton = (
     <IconButton
@@ -180,26 +183,13 @@ function UserArea({ onHero }: { onHero: boolean }) {
           />
         )}
       </IconButton>
-      <DropdownMenu
-        header={
-          <div className="min-w-0">
-            <p className="truncate text-[0.9375rem] font-semibold text-ink">{displayName}</p>
-            <p className="truncate text-sm text-muted">@{user.username}</p>
-          </div>
-        }
-        items={[
-          { label: "Profil", icon: <User />, href: `/profil/${user.username}` },
-          { label: "Mening javonim", icon: <BookMarked />, href: "/javon" },
-          { label: "Sozlamalar", icon: <Settings />, href: "/sozlamalar" },
-          { type: "separator" },
-          { label: "Chiqish", icon: <LogOut />, danger: true, onSelect: () => void logout() },
-        ]}
-        trigger={(props) => (
-          <button {...props} type="button" aria-label="Hisob menyusi" className="ml-1 rounded-full">
-            <Avatar name={displayName || user.username} variant={onHero ? "white" : "solid"} size="md" className="size-10 sm:size-11" />
-          </button>
-        )}
-      />
+      <Link
+        href={paths.profile({ id: user.id, username: user.username }, true)}
+        aria-label={`Profilim: ${displayName || user.username}`}
+        className="ml-1 rounded-full"
+      >
+        <Avatar name={displayName || user.username} variant={onHero ? "white" : "solid"} size="md" className="size-10 sm:size-11" />
+      </Link>
     </div>
   );
 }

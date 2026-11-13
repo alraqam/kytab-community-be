@@ -5,11 +5,13 @@
  * Seeded logins (any password):
  *   malika / malika@kytab.uz   – regular user (default signed-in user)
  *   sardor / sardor@kytab.uz   – has 2FA: code 123456 or recovery code ABCD-EFGH
+ *   nigora (admin), rustam / farrux (platform moderators), zarina (librarian) – staff, see staff-accounts.ts
  * New accounts from the register form need the password they were created with
  * and must open the verification link first (shown on the "check email" screen).
  */
-import type { GetConsent, GetLegalDocument } from "@/lib/api/types";
+import type { GetConsent, GetLegalDocument, UserRole } from "@/lib/api/types";
 import { seedUsers } from "./seed";
+import { staffAccounts } from "./staff-accounts";
 
 export interface MockAccount {
   id: number;
@@ -21,6 +23,13 @@ export interface MockAccount {
   verified: boolean;
   twoFactor: boolean;
   createdAt: string;
+  /** Absent = "user". */
+  role?: UserRole;
+  /** false = suspended by staff. Absent = active. */
+  active?: boolean;
+  usernameChangedAt?: string | null;
+  /** Soft-deleted (30-day grace); signing in restores the account. */
+  deletedAt?: string | null;
 }
 
 export const MOCK_2FA_CODE = "123456";
@@ -30,6 +39,8 @@ const KEYS = {
   accounts: "kd.mock.accounts",
   uid: "kd.mock.uid",
   consents: "kd.mock.consents",
+  /** Changes to seeded accounts (settings, staff actions). */
+  patches: "kd.mock.accountPatches",
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -59,10 +70,12 @@ const seededAccounts: MockAccount[] = seedUsers.map((u) => ({
   twoFactor: u.username === "sardor",
   createdAt: "2026-03-14T10:00:00+05:00",
 }));
+seededAccounts.push(...staffAccounts);
 
 export const mockAccounts = {
   all(): MockAccount[] {
-    return [...seededAccounts, ...read<MockAccount[]>(KEYS.accounts, [])];
+    const patches = read<Record<number, Partial<MockAccount>>>(KEYS.patches, {});
+    return [...seededAccounts.map((a) => ({ ...a, ...patches[a.id] })), ...read<MockAccount[]>(KEYS.accounts, [])];
   },
   find(login: string): MockAccount | undefined {
     const key = login.trim().toLowerCase();
@@ -84,6 +97,11 @@ export const mockAccounts = {
     return account;
   },
   update(id: number, patch: Partial<MockAccount>) {
+    if (seededAccounts.some((a) => a.id === id)) {
+      const patches = read<Record<number, Partial<MockAccount>>>(KEYS.patches, {});
+      write(KEYS.patches, { ...patches, [id]: { ...patches[id], ...patch } });
+      return;
+    }
     const created = read<MockAccount[]>(KEYS.accounts, []);
     write(
       KEYS.accounts,
@@ -126,7 +144,7 @@ export const mockDocuments: GetLegalDocument[] = [
     document_version: "1.0",
     is_current: true,
     content:
-      "Kytab Davra — kitobxonlar hamjamiyati. Platformadan foydalanib, siz boshqa a'zolarni hurmat qilishga, spoylerlarni belgilashga va mualliflik huquqlarini buzmaslikka rozilik bildirasiz.\n\nHisobingiz xavfsizligi uchun o'zingiz javobgarsiz. Qoidalarni buzgan hisoblar cheklanishi yoki o'chirilishi mumkin.\n\nShartlar o'zgarsa, sizdan qayta rozilik so'raymiz.",
+      "Kytab Davra — kitobxonlar hamjamiyati. Platformadan foydalanib, siz boshqa a'zolarni hurmat qilishga, spoylerlarni belgilashga va mualliflik huquqlarini buzmaslikka rozilik bildirasiz.\n\nHisobingiz xavfsizligi uchun o'zingiz javobgarsiz. Qoidalarni buzgan akkauntlar cheklanishi yoki o'chirilishi mumkin.\n\nShartlar o'zgarsa, sizdan qayta rozilik so'raymiz.",
     created_at: STAMP,
     updated_at: STAMP,
   },
@@ -136,7 +154,7 @@ export const mockDocuments: GetLegalDocument[] = [
     document_version: "1.0",
     is_current: true,
     content:
-      "Biz faqat xizmat ishlashi uchun zarur ma'lumotlarni saqlaymiz: elektron pochta, foydalanuvchi nomi, profil va o'qish faoliyatingiz.\n\nMa'lumotlaringiz uchinchi shaxslarga sotilmaydi. Istalgan vaqtda ma'lumotlaringizni yuklab olishingiz yoki hisobingizni o'chirishingiz mumkin.",
+      "Biz faqat xizmat ishlashi uchun zarur ma'lumotlarni saqlaymiz: elektron pochta, foydalanuvchi nomi, profil va o'qish faoliyatingiz.\n\nMa'lumotlaringiz uchinchi shaxslarga sotilmaydi. Istalgan vaqtda ma'lumotlaringizni yuklab olishingiz yoki akkauntingizni o'chirishingiz mumkin.",
     created_at: STAMP,
     updated_at: STAMP,
   },

@@ -2,7 +2,7 @@
 
 import { Flag, MoreHorizontal, Pencil, Reply, SmilePlus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Avatar, Button, DropdownMenu, Modal, SpoilerBlock, useToast, type DropdownItem } from "@/components/ui";
+import { Button, DropdownMenu, Modal, SpoilerBlock, useToast, type DropdownItem } from "@/components/ui";
 import { api, isFullPost, type GetPostReaction, type GetThread, type MemberRole, type PostOrPartial } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
 import { authErrorMessage } from "@/lib/auth/errors";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import { formatRelative } from "@/lib/format";
 import { Markup } from "./markup";
 import { PostEditor } from "./post-editor";
+import { UserAvatar } from "@/components/social/user-avatar";
 
 export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
 
@@ -140,7 +141,7 @@ export function PostItem({ post, ctx, replies = [], depth = 0 }: PostItemProps) 
 
   return (
     <article className={cn("flex gap-3 sm:gap-4", depth === 1 && "mt-4")} aria-label={`${author} xabari`}>
-      <Avatar name={author} size={depth ? "sm" : "md"} />
+      <UserAvatar userId={post.author_id} username={post.author_username} name={author} size={depth ? "sm" : "md"} />
       <div className="min-w-0 flex-1">
         <header className="flex items-start gap-2">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 pt-1 text-[0.8125rem] text-muted">

@@ -3,13 +3,16 @@
 import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { HeroSurface } from "@/components/layout/hero";
-import { Avatar, AvatarStack, BookCover, Card, ClubAvatar, Tag, Textarea } from "@/components/ui";
+import { AvatarStack, BookCover, Card, ClubAvatar, Tag, Textarea } from "@/components/ui";
 import type { ClubCard } from "@/lib/api";
 import { CLUB_TYPE_LABEL, languageLabel } from "@/lib/clubs/labels";
 import { formatRelative } from "@/lib/format";
+import { UserAvatar } from "@/components/social/user-avatar";
 
 interface InviteCardProps {
   inviterName: string | null;
+  /** Opens the inviter's profile from the avatar. */
+  inviter?: { id: number; username: string | null } | null;
   sentAt: string | null;
   club: ClubCard;
   progress?: { current: number; total: number } | null;
@@ -25,7 +28,7 @@ interface InviteCardProps {
 }
 
 /** 06 Klubga taklif (K-Invite): who invited you, the club, its current book, the join question. */
-export function InviteCard({ inviterName, sentAt, club, progress, memberNames = [], question, answer = "", onAnswer, actions, aside, notice }: InviteCardProps) {
+export function InviteCard({ inviterName, inviter, sentAt, club, progress, memberNames = [], question, answer = "", onAnswer, actions, aside, notice }: InviteCardProps) {
   const book = club.current_book;
   const lang = languageLabel(club.language_codes) || club.language;
 
@@ -33,7 +36,7 @@ export function InviteCard({ inviterName, sentAt, club, progress, memberNames = 
     <div className="flex flex-col gap-6">
       {inviterName && (
         <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-base text-muted sm:text-[1.0625rem]">
-          <Avatar name={inviterName} size="md" />
+          <UserAvatar userId={inviter?.id} username={inviter?.username} name={inviterName} size="md" />
           <span>
             <b className="font-semibold text-ink">{inviterName}</b> sizni klubga taklif qildi
             {sentAt && <> · {formatRelative(sentAt)}</>}

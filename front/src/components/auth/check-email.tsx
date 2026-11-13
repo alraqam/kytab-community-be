@@ -29,10 +29,10 @@ export function CheckEmail() {
         description={
           email ? (
             <>
-              <b className="text-ink">{email}</b> manziliga tasdiqlash havolasini yubordik. Havolani ochib, hisobingizni faollashtiring.
+              <b className="text-ink">{email}</b> manziliga tasdiqlash havolasini yubordik. Havolani ochib, akkauntingizni faollashtiring.
             </>
           ) : (
-            "Elektron pochtangizga tasdiqlash havolasini yubordik. Havolani ochib, hisobingizni faollashtiring."
+            "Elektron pochtangizga tasdiqlash havolasini yubordik. Havolani ochib, akkauntingizni faollashtiring."
           )
         }
       />

@@ -40,7 +40,7 @@ export function VerifyEmail() {
   if (state.kind === "done") {
     return (
       <>
-        <AuthHeading icon={<CircleCheck />} title="Pochta tasdiqlandi!" description="Endi hisobingizga kirib, birinchi klubingizni topishingiz mumkin." />
+        <AuthHeading icon={<CircleCheck />} title="Pochta tasdiqlandi!" description="Endi akkauntingizga kirib, birinchi klubingizni topishingiz mumkin." />
         <ButtonLink href={status === "authenticated" ? "/" : "/kirish"} size="lg" block>
           {status === "authenticated" ? "Bosh sahifaga" : "Kirish"}
         </ButtonLink>

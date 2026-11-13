@@ -19,11 +19,9 @@ import type {
   GetLegalDocument,
   OAuthProvider,
   ResetPassword,
-  FeedItem,
   GetClubPreview,
   GetClub,
   GetMembership,
-  GetNotification,
   GetProfile,
   GetWork,
   LoginCredentials,
@@ -35,6 +33,20 @@ import type {
   UserRegister,
 } from "./types";
 import type { ActivitiesApi, ClubAdminApi, SessionsApi, ThreadsApi } from "./contract-club";
+import type { LibraryApi } from "./library-contract";
+import type { AccountApi } from "./contract-account";
+import type {
+  ClubActivityItem,
+  FeedItemView,
+  FollowRequest,
+  FollowState,
+  FollowUser,
+  HomeSummary,
+  NotificationSettings,
+  NotificationView,
+  ProfileOverview,
+  ProfileStats,
+} from "./types/social";
 
 /**
  * The API surface the UI talks to. Both adapters (real HTTP and mocks)
@@ -122,12 +134,50 @@ export interface Api {
     editions(workId: number): Promise<GetEdition[]>;
   };
   notifications: {
-    list(): Promise<GetNotification[]>;
+    /** Newest first. [pending backend: actor and gating fields of NotificationView] */
+    list(): Promise<NotificationView[]>;
     unreadCount(): Promise<number>;
     markRead(id: number): Promise<void>;
     markAllRead(): Promise<void>;
+    /** Built from /notifications/preferences. [pending backend: quiet hours, digest day/time, 3 rows] */
+    settings(): Promise<NotificationSettings>;
+    saveSettings(settings: NotificationSettings): Promise<NotificationSettings>;
   };
   feed: {
-    home(page?: PageRequest): Promise<PageResult<FeedItem>>;
+    /** Followed users' reviews and club joins. */
+    home(page?: PageRequest): Promise<PageResult<FeedItemView>>;
+    /** Summaries from the user's clubs. [pending backend] */
+    clubActivity(): Promise<ClubActivityItem[]>;
+    /** Home hero and "Mening klublarim". [pending backend: progress, unread counts] */
+    summary(): Promise<HomeSummary>;
+    /** RSVP from a feed event card. */
+    rsvp(clubId: number, eventId: number, status: "yes" | "no" | "maybe"): Promise<void>;
   };
+  /** Profiles of people and follows (K-Profile). */
+  social: {
+    /** "/profil/[handle]": username or numeric id → user id. 404 if unknown. [pending backend: username lookup] */
+    resolveUser(handle: string): Promise<number>;
+    /** 403 when the profile is private / followers-only, like GET /profile/{id}. */
+    stats(userId: number): Promise<ProfileStats>;
+    /** [pending backend: other users' clubs, reading, finished books, activity] */
+    overview(userId: number): Promise<ProfileOverview>;
+    followState(userId: number): Promise<FollowState>;
+    /** Public profile: follows at once ("following"). Otherwise sends a request the person approves ("requested"). [pending backend: approval] */
+    follow(userId: number): Promise<FollowState>;
+    /** Withdraws a request that is still waiting. [pending backend] */
+    cancelRequest(userId: number): Promise<void>;
+    /** [pending backend: GetFollow has no id, so DELETE /follow/ cannot be called] */
+    unfollow(userId: number): Promise<void>;
+    /** Requests to follow the signed-in user, newest first. [pending backend] */
+    requests(): Promise<FollowRequest[]>;
+    approveRequest(requestId: number): Promise<void>;
+    declineRequest(requestId: number): Promise<void>;
+    /** [pending backend: lists of other users] */
+    followers(userId: number): Promise<FollowUser[]>;
+    following(userId: number): Promise<FollowUser[]>;
+  };
+  /** Phase 6: catalog, shelves, progress, reviews, goals (see library-contract.ts). */
+  library: LibraryApi;
+  /** Phase 8: account settings (see contract-account.ts). */
+  account: AccountApi;
 }

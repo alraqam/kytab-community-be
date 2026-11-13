@@ -65,7 +65,7 @@ export function AuthHeading({ title, description, icon }: { title: ReactNode; de
   );
 }
 
-/** "Hisobingiz yo'qmi? Ro'yxatdan o'ting" line under forms. */
+/** "Akkauntingiz yo'qmi? Ro'yxatdan o'ting" line under forms. */
 export function AuthSwitch({ text, href, link }: { text: string; href: string; link: string }) {
   return (
     <p className="mt-8 text-center text-[0.9375rem] text-muted">

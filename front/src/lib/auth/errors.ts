@@ -20,7 +20,7 @@ export function authErrorMessage(error: unknown, context: "login" | "register" |
       break;
     case "register":
       if (detail.includes("username")) return "Bu foydalanuvchi nomi band. Boshqasini tanlang.";
-      if (detail.includes("email")) return "Bu elektron pochta bilan hisob allaqachon bor.";
+      if (detail.includes("email")) return "Bu elektron pochta bilan akkaunt allaqachon bor.";
       if (detail.includes("password")) return "Parol talablarga javob bermaydi.";
       break;
     case "twoFactor":

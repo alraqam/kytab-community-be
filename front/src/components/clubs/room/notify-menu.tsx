@@ -8,7 +8,7 @@ import { useQuery } from "@/lib/api/use-query";
 
 const LEVELS: { value: ClubNotifyLevel; short: string; label: string }[] = [
   { value: "all", short: "hammasi", label: "Hammasi — har bir yangilik" },
-  { value: "weekly", short: "haftalik", label: "Haftalik dayjest" },
+  { value: "weekly", short: "haftalik", label: "Haftalik jamlanma" },
   { value: "important", short: "muhimlari", label: "Faqat muhimlari (uchrashuv, so'rovnoma)" },
 ];
 

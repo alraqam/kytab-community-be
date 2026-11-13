@@ -11,3 +11,7 @@ export * from "./notifications";
 export * from "./legal";
 export * from "./pending";
 export * from "./club-room";
+export * from "./books";
+export * from "./social";
+export * from "./account";
+export * from "./staff";

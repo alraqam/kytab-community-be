@@ -63,7 +63,7 @@ export function EmailInvitation() {
       <EmptyState
         icon={<MailX />}
         title="Taklif topilmadi"
-        description="Havola yaroqsiz yoki boshqa hisob uchun yuborilgan. Taklif kelgan pochta bilan kirganingizni tekshiring."
+        description="Havola yaroqsiz yoki boshqa akkaunt uchun yuborilgan. Taklif kelgan pochta bilan kirganingizni tekshiring."
         action={<ButtonLink href="/davra">Klublarga qaytish</ButtonLink>}
       />
     );
@@ -96,6 +96,7 @@ export function EmailInvitation() {
       {error && <Alert tone="error" className="mb-4">{error}</Alert>}
       <InviteCard
         inviterName={invitation.invited_by_username ? `@${invitation.invited_by_username}` : null}
+        inviter={{ id: invitation.invited_by_id, username: invitation.invited_by_username }}
         sentAt={invitation.created_at}
         club={club}
         actions={

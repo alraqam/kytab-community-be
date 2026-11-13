@@ -35,7 +35,7 @@ export function LegalDocument({ type, path }: { type: DocumentType; path: string
             <EmptyState
               icon={<FileText />}
               title={needsLogin ? "Hujjatni ko'rish uchun kiring" : "Hujjat hali e'lon qilinmagan"}
-              description={needsLogin ? "Hozircha hujjatlar faqat hisobga kirganlarga ochiq." : "Tez orada shu yerda paydo bo'ladi."}
+              description={needsLogin ? "Hozircha hujjatlar faqat akkauntga kirganlarga ochiq." : "Tez orada shu yerda paydo bo'ladi."}
               action={needsLogin ? <ButtonLink href={loginUrl(path)}>Kirish</ButtonLink> : undefined}
             />
           )}

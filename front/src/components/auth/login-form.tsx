@@ -84,7 +84,7 @@ export function LoginForm() {
         </Button>
       </form>
 
-      <AuthSwitch text="Hisobingiz yo'qmi?" href={withNext("/royxatdan-otish", next)} link="Ro'yxatdan o'ting" />
+      <AuthSwitch text="Akkauntingiz yo'qmi?" href={withNext("/royxatdan-otish", next)} link="Ro'yxatdan o'ting" />
     </>
   );
 }

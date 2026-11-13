@@ -1,5 +1,5 @@
-import { HomePlaceholder } from "./home-placeholder";
+import { HomePage } from "@/components/feed/home";
 
 export default function Page() {
-  return <HomePlaceholder />;
+  return <HomePage />;
 }

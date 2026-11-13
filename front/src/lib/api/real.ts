@@ -6,7 +6,6 @@ import type {
   ClubCard,
   ClubDiscoveryParams,
   ClubDiscoveryResult,
-  FeedItem,
   GetEdition,
   GetGenre,
   GetInvitation,
@@ -16,15 +15,16 @@ import type {
   GetClub,
   GetClubPreview,
   GetMembership,
-  GetNotification,
   GetProfile,
   GetWork,
   LoginResult,
-  PageResult,
   Token,
 } from "./types";
 import { mockApi } from "@/lib/mocks/adapter";
 import { languageCodes } from "@/lib/clubs/labels";
+import { realLibraryApi } from "./library-real";
+import { realSocial } from "./social-real";
+import { realAccountApi } from "./real-account";
 
 /** Talks to the FastAPI backend under /api/v1. */
 export const realApi: Api = {
@@ -144,16 +144,13 @@ export const realApi: Api = {
     editions: (workId) => request<GetEdition[]>(`/works/${workId}/edition`),
   },
 
-  notifications: {
-    list: () => request<GetNotification[]>("/notifications/"),
-    unreadCount: () => request<number>("/notifications/unread-count"),
-    markRead: (id) => request(`/notifications/${id}/read`, { method: "PUT" }),
-    markAllRead: () => request("/notifications/read-all", { method: "PUT" }),
-  },
+  // Phase 7: feed, notifications and profiles (social-real.ts).
+  notifications: realSocial.notifications,
+  feed: realSocial.feed,
+  social: realSocial.social,
 
-  feed: {
-    home: (page) => request<PageResult<FeedItem>>("/feed/home", { query: { ...page } }),
-  },
+  library: realLibraryApi,
+  account: realAccountApi,
 };
 
 /* ---------- discovery on top of GET /clubs/public ---------- */

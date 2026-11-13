@@ -59,7 +59,7 @@ export function RegisterForm() {
 
   return (
     <>
-      <AuthHeading title="Davraga qo'shiling" description="Bir daqiqada hisob oching va birinchi klubingizni toping." />
+      <AuthHeading title="Davraga qo'shiling" description="Bir daqiqada akkaunt oching va birinchi klubingizni toping." />
 
       <SocialButtons mode="register" />
       <OrDivider />
@@ -113,7 +113,7 @@ export function RegisterForm() {
         </Button>
       </form>
 
-      <AuthSwitch text="Hisobingiz bormi?" href={withNext("/kirish", next)} link="Kirish" />
+      <AuthSwitch text="Akkauntingiz bormi?" href={withNext("/kirish", next)} link="Kirish" />
     </>
   );
 }

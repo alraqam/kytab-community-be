@@ -119,6 +119,12 @@ export function formatDate(input: DateInput, now: DateInput = new Date()): strin
   return p.year === getParts(now).year ? base : `${base}, ${p.year}`;
 }
 
+/** "23.03.2024" */
+export function formatFullDate(input: DateInput): string {
+  const p = getParts(input);
+  return `${String(p.day).padStart(2, "0")}.${String(p.month + 1).padStart(2, "0")}.${p.year}`;
+}
+
 /** "27-okt" (used in compact meta lines). */
 export function formatDateShort(input: DateInput): string {
   const p = getParts(input);
@@ -155,7 +161,7 @@ export function dateTile(input: DateInput): { day: string; month: string } {
 
 /**
  * Relative time for activity: "hozirgina", "40 daqiqa oldin", "2 soat oldin",
- * "kecha", "3 kun oldin", then a date ("27-okt").
+ * "kecha", "3 kun oldin", "2 hafta oldin", then the full date ("23.03.2024").
  * Future dates: "bugun", "ertaga", "5 kundan keyin", then a date.
  */
 export function formatRelative(input: DateInput, now: DateInput = new Date()): string {
@@ -178,7 +184,8 @@ export function formatRelative(input: DateInput, now: DateInput = new Date()): s
   if (days === 0) return `${hours} soat oldin`;
   if (days === 1) return "kecha";
   if (days < 7) return `${days} kun oldin`;
-  return formatDateShort(date);
+  if (days < 30) return `${Math.floor(days / 7)} hafta oldin`;
+  return formatFullDate(date);
 }
 
 /** "bugun" / "ertaga" / "kecha" or a short date, for schedule milestones. */

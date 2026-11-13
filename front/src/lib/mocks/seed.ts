@@ -97,6 +97,16 @@ export const seedAuthors: GetAuthor[] = [
   { id: 18, name: "Pirimqul Qodirov", bio: null, photo_url: null },
   { id: 19, name: "Jane Austen", bio: null, photo_url: null },
   { id: 20, name: "Gabriel García Márquez", bio: null, photo_url: null },
+  // Phase 6 (library): authors of the K-Books / K-Shelf books.
+  { id: 21, name: "G'afur G'ulom", bio: null, photo_url: null },
+  { id: 22, name: "Frank Herbert", bio: null, photo_url: null },
+  { id: 23, name: "O'tkir Hoshimov", bio: null, photo_url: null },
+  { id: 24, name: "Chingiz Aytmatov", bio: null, photo_url: null },
+  { id: 25, name: "George Orwell", bio: null, photo_url: null },
+  { id: 26, name: "Antoine de Saint-Exupéry", bio: null, photo_url: null },
+  { id: 27, name: "Paulo Coelho", bio: null, photo_url: null },
+  { id: 28, name: "Xudoyberdi To'xtaboyev", bio: null, photo_url: null },
+  { id: 29, name: "Said Ahmad", bio: null, photo_url: null },
 ];
 
 const a = (...ids: number[]) => seedAuthors.filter((x) => ids.includes(x.id));
@@ -138,12 +148,44 @@ export const seedWorks: GetWork[] = [
   work(19, "Yulduzli tunlar", [18], [5, 6, 7], "uz"),
   work(20, "Pride and Prejudice", [19], [2, 6], "en"),
   work(21, "Yolg'izlikning yuz yili", [20], [1, 6], "es"),
+  // Phase 6 (library)
+  work(22, "Shum bola", [21], [5, 1], "uz", "Toshkent ko'chalarida sarson bola sarguzashtlari: kulgili va achchiq qissa."),
+  work(23, "Dune", [22], [3], "en", "Arrakis cho'li, ziravor va Atreides xonadoni taqdiri haqidagi epik fantastika."),
+  work(24, "Ikki eshik orasi", [23], [5, 6], "uz", "Urush va undan keyingi yillarda bir mahalla odamlarining taqdiri."),
+  work(25, "Ota", [23], [5, 1], "uz"),
+  work(26, "Mehrobdan chayon", [1], [2, 5, 6], "uz", "Anvar va Ra'no muhabbati, Qo'qon xonligi saroyidagi fitnalar fonida."),
+  work(27, "Dunyoning ishlari", [23], [5, 1], "uz", "Ona haqidagi hikoyalar turkumi."),
+  work(28, "Layli va Majnun", [4], [2, 4, 5], "uz"),
+  work(29, "Sab'ai sayyor", [4], [2, 4, 5], "uz"),
+  work(30, "Saddi Iskandariy", [4], [2, 4, 5], "uz"),
+  work(31, "Atuan maqbaralari", [15], [3], "en"),
+  work(32, "Eng uzoq sohil", [15], [3], "en"),
+  work(33, "Asrga tatigulik kun", [24], [2, 6], "ru"),
+  work(34, "Oq kema", [24], [2, 6], "ru"),
+  work(35, "1984", [25], [3, 6], "en"),
+  work(36, "Kichkina shahzoda", [26], [1], "fr"),
+  work(37, "Alkimyogar", [27], [1, 6], "pt"),
+  work(38, "Sariq devni minib", [28], [5, 1], "uz"),
+  work(39, "Dyuna masihi", [22], [3], "en"),
+  work(40, "Jimjitlik", [29], [5, 6], "uz"),
 ];
+
+/** Series and their reading order (phase 6). [pending backend: GetWork.series has no position] */
+export const seedSeries: { id: number; name: string; workIds: number[] }[] = [
+  { id: 1, name: "Xamsa", workIds: [4, 10, 28, 29, 30] },
+  { id: 2, name: "Yer dengizi", workIds: [16, 31, 32] },
+  { id: 3, name: "Dyuna", workIds: [23, 39] },
+];
+for (const s of seedSeries) {
+  for (const id of s.workIds) seedWorks.find((w) => w.id === id)?.series.push({ id: s.id, name: s.name });
+}
 
 /** Page counts by work (from the primary edition). */
 export const seedPageCounts: Record<number, number> = {
   1: 368, 2: 480, 3: 224, 4: 160, 5: 192, 6: 880, 7: 304, 8: 416, 9: 512, 10: 240, 11: 96, 12: 608,
   13: 280, 14: 256, 15: 512, 16: 208, 17: 864, 18: 400, 19: 448, 20: 432, 21: 448,
+  22: 176, 23: 688, 24: 640, 25: 224, 26: 320, 27: 192, 28: 312, 29: 288, 30: 336, 31: 192,
+  32: 256, 33: 432, 34: 160, 35: 328, 36: 96, 37: 208, 38: 240, 39: 336, 40: 384,
 };
 
 /* ---------- clubs ---------- */

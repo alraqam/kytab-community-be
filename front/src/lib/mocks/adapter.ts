@@ -28,8 +28,10 @@ import {
 } from "./accounts";
 import { mockActivities, mockClubAdmin, mockSessions, mockThreads } from "./club-room";
 import { mockDb, mutate, nextId, type MockInviteRow, type MockState } from "./db";
+import { mockLibraryApi } from "./library";
+import { mockProfileGate, mockVisibility, socialMocks } from "./social";
+import { applyProfilePatch, mockAccountApi } from "./account";
 import {
-  seedFeed,
   seedGenres,
   seedPageCounts,
   seedProfile,
@@ -55,15 +57,20 @@ function toAuthUser(a: MockAccount): AuthUser {
     id: a.id,
     email: a.email,
     username: a.username,
-    role: "user",
-    is_active: true,
+    role: a.role ?? "user",
+    is_active: a.active ?? true,
     is_verified: a.verified,
     is_2fa_enabled: a.twoFactor,
+    username_changed_at: a.usernameChangedAt ?? null,
     created_at: a.createdAt,
   };
 }
 
 function toProfile(a: MockAccount): GetProfile {
+  return applyProfilePatch({ ...baseProfile(a), username: a.username });
+}
+
+function baseProfile(a: MockAccount): GetProfile {
   if (seedUsers.some((u) => u.id === a.id)) return seedProfile(a.id);
   return {
     user_id: a.id,
@@ -95,6 +102,8 @@ export const mockApi: Api = {
         return fail(401, "Invalid username or password");
       }
       if (!account.verified) return fail(403, "Please verify your email before logging in");
+      // Signing in during the 30-day grace period restores a deleted account.
+      if (account.deletedAt) mockAccounts.update(account.id, { deletedAt: null });
       if (account.twoFactor) {
         return reply<LoginResult>({ two_factor_required: true, pre_auth_token: `mock-preauth-${account.id}` });
       }
@@ -164,7 +173,10 @@ export const mockApi: Api = {
     },
     get(userId) {
       const a = mockAccounts.byId(userId);
-      return a ? reply(toProfile(a)) : fail(404, "Profile not found");
+      if (!a) return fail(404, "Profile not found");
+      // Your own visibility comes from Sozlamalar → Maxfiylik; other seeded users use the social seed.
+      const p = toProfile(a);
+      return mockProfileGate(userId) ?? reply(a.id === currentUserId() ? p : { ...p, visibility: mockVisibility(a.id) });
     },
   },
 
@@ -451,35 +463,13 @@ export const mockApi: Api = {
     },
   },
 
-  notifications: {
-    list: () =>
-      reply(
-        mockDb()
-          .notifications.filter((n) => n.user_id === currentUserId())
-          .sort((x, y) => y.created_at.localeCompare(x.created_at)),
-      ),
-    unreadCount: () => reply(mockDb().notifications.filter((n) => n.user_id === currentUserId() && !n.is_read).length),
-    markRead(id) {
-      mutate((db) => {
-        const n = db.notifications.find((x) => x.id === id);
-        if (n) n.is_read = true;
-      });
-      return reply(undefined);
-    },
-    markAllRead() {
-      mutate((db) => db.notifications.filter((n) => n.user_id === currentUserId()).forEach((n) => (n.is_read = true)));
-      return reply(undefined);
-    },
-  },
+  // Phase 7: feed, notifications and profiles live in ./social.
+  notifications: socialMocks.notifications,
+  feed: socialMocks.feed,
+  social: socialMocks.social,
 
-  feed: {
-    home({ page = 1, size = 20 } = {}) {
-      const start = (page - 1) * size;
-      const items = seedFeed.slice(start, start + size);
-      const totalPages = Math.ceil(seedFeed.length / size);
-      return reply({ items, page, size, total_items: seedFeed.length, total_pages: totalPages, has_next_page: page < totalPages });
-    },
-  },
+  library: mockLibraryApi,
+  account: mockAccountApi,
 };
 
 /* ---------- helpers ---------- */

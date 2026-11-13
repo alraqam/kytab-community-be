@@ -3,6 +3,7 @@
  * are delegated to the mock adapter and marked [pending backend].
  */
 import { mockActivities, mockClubAdmin } from "@/lib/mocks/club-room";
+import { realLibraryApi } from "./library-real";
 import type { ActivitiesApi, ClubAdminApi, SessionsApi, ThreadsApi } from "./contract-club";
 import { ApiError, request } from "./http";
 import type {
@@ -101,7 +102,7 @@ export const realSessions: SessionsApi = {
   deletePrompt: (clubId, sessionId, milestoneId, promptId) =>
     request(`${milestoneBase(clubId, sessionId, milestoneId)}/prompt/${promptId}`, { method: "DELETE" }),
   // [pending backend] no "my current page for a work" endpoint; the sync offer stays hidden.
-  personalPage: async () => null,
+  personalPage: (workId) => realLibraryApi.progress.current(workId).then((p) => (p?.pages_read ? p.pages_read : null), () => null),
 };
 
 /* ---------- threads ---------- */

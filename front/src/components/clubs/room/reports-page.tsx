@@ -2,7 +2,7 @@
 
 import { ArrowUpRight, Flag, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { Avatar, Button, Card, EmptyState, Modal, Segmented, Tag, useToast } from "@/components/ui";
+import { Button, Card, EmptyState, Modal, Segmented, Tag, useToast } from "@/components/ui";
 import { api, type ComplaintObjectType, type ComplaintStatus, type GetClubComplaint } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
 import { authErrorMessage } from "@/lib/auth/errors";
@@ -11,6 +11,7 @@ import { formatRelative } from "@/lib/format";
 import { ManageShell } from "./manage-shell";
 import { COMPLAINT_CATEGORY_LABEL } from "./report-modal";
 import { useClubRoom } from "./room-provider";
+import { UserAvatar } from "@/components/social/user-avatar";
 
 const OBJECT_LABEL: Record<ComplaintObjectType, string> = {
   post: "Xabar",
@@ -132,7 +133,7 @@ function Reports() {
                       </div>
                       {c.comment && <p className="mt-2 text-[0.9375rem] leading-relaxed text-text">{c.comment}</p>}
                       <p className="mt-3 flex items-center gap-2 text-xs text-muted">
-                        <Avatar name={name(c.reporter_id, c.reporter_username)} size="xs" />
+                        <UserAvatar userId={c.reporter_id} username={c.reporter_username} name={name(c.reporter_id, c.reporter_username)} size="xs" />
                         {name(c.reporter_id, c.reporter_username)} · {formatRelative(c.created_at)}
                       </p>
                     </div>

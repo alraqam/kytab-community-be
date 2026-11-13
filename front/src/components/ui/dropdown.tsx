@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 
 export type DropdownItem =
@@ -29,6 +30,27 @@ export function DropdownMenu({ trigger, items, align = "end", header, className 
   const menuId = useId();
   const [triggerEl, setTriggerEl] = useState<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<CSSProperties | null>(null);
+  if (!open && pos) setPos(null);
+
+  // The menu is portalled to <body> with fixed coordinates, so cards and the
+  // hero (overflow: hidden) cannot clip it. It opens upwards near the bottom.
+  useLayoutEffect(() => {
+    if (!open || !triggerEl) return;
+    function place() {
+      const r = triggerEl!.getBoundingClientRect();
+      const up = r.bottom + 320 > window.innerHeight && r.top > 320;
+      const x: CSSProperties = align === "end" ? { right: Math.max(8, window.innerWidth - r.right) } : { left: Math.max(8, r.left) };
+      setPos({ position: "fixed", ...x, ...(up ? { bottom: window.innerHeight - r.top + 8 } : { top: r.bottom + 8 }) });
+    }
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, triggerEl, align]);
 
   const focusItem = (index: number) => {
     const els = menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])');
@@ -38,7 +60,6 @@ export function DropdownMenu({ trigger, items, align = "end", header, className 
 
   useEffect(() => {
     if (!open) return;
-    focusItem(0);
     function onDown(e: MouseEvent) {
       const t = e.target as Node;
       if (!menuRef.current?.contains(t) && !triggerEl?.contains(t)) setOpen(false);
@@ -46,6 +67,12 @@ export function DropdownMenu({ trigger, items, align = "end", header, className 
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [open, triggerEl]);
+
+  // Focus the first item once the portalled menu exists.
+  const placed = pos !== null;
+  useEffect(() => {
+    if (open && placed) focusItem(0);
+  }, [open, placed]);
 
   function close(returnFocus = true) {
     setOpen(false);
@@ -91,16 +118,16 @@ export function DropdownMenu({ trigger, items, align = "end", header, className 
         "aria-expanded": open,
         "aria-controls": menuId,
       })}
-      {open && (
+      {open && pos && createPortal(
         <div
           ref={menuRef}
           id={menuId}
           role="menu"
           onKeyDown={onKeyDown}
+          style={pos}
           className={cn(
-            "absolute top-full z-40 mt-2 min-w-56 rounded-panel border border-border bg-surface p-1.5 shadow-pop",
+            "z-50 max-w-[calc(100vw-1rem)] min-w-56 rounded-panel border border-border bg-surface p-1.5 shadow-pop",
             "motion-safe:animate-[fade-in_120ms_ease-out]",
-            align === "end" ? "right-0" : "left-0",
           )}
         >
           {header && <div className="border-b border-border px-3 pt-2 pb-3 mb-1.5">{header}</div>}
@@ -144,7 +171,8 @@ export function DropdownMenu({ trigger, items, align = "end", header, className 
               </button>
             );
           })}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

@@ -4,6 +4,7 @@
  * follow the backend (members post, owner/moderators manage).
  */
 import type { ActivitiesApi, ClubAdminApi, SessionsApi, ThreadsApi } from "@/lib/api/contract-club";
+import { mockLibraryApi } from "./library";
 import { ApiError } from "@/lib/api/http";
 import type {
   ClubSettings,
@@ -273,7 +274,8 @@ export const mockSessions: SessionsApi = {
     return reply(undefined);
   },
   // [pending backend] Malika's personal reading of "O'tkan kunlar" is ahead of the club.
-  personalPage: (workId) => reply(workId === 1 && me()?.id === 1 ? 197 : null),
+  // Personal reading from the library (phase 6): the page reached = sum of the daily logs.
+  personalPage: (workId) => mockLibraryApi.progress.current(workId).then((p) => (p?.pages_read ? p.pages_read : null), () => null),
 };
 
 /* ---------- threads ---------- */

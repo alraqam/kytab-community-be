@@ -2,7 +2,7 @@
 
 import { Ban, Link2, MoreHorizontal, Search, ShieldCheck, ShieldOff, UserMinus, Users } from "lucide-react";
 import { useState } from "react";
-import { Avatar, Button, Card, DropdownMenu, EmptyState, Input, Modal, Tag, useToast, type DropdownItem } from "@/components/ui";
+import { Button, Card, DropdownMenu, EmptyState, Input, Modal, Tag, useToast, type DropdownItem } from "@/components/ui";
 import { api, type GetMembership, type MemberRole } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
 import { authErrorMessage } from "@/lib/auth/errors";
@@ -15,6 +15,7 @@ import { formatRelative, getParts, MONTHS_SHORT } from "@/lib/format";
 import { InviteModal } from "./invite-modal";
 import { ManageShell } from "./manage-shell";
 import { useClubRoom } from "./room-provider";
+import { UserAvatar } from "@/components/social/user-avatar";
 
 const ROLE_TAG: Record<MemberRole, { label: string; tone: "dark" | "primary" | "neutral" }> = {
   club_owner: { label: "Egasi", tone: "dark" },
@@ -160,7 +161,7 @@ function Members() {
             {pending.map((r) => (
               <Card key={r.id} padding="md" className="flex flex-col">
                 <div className="flex items-center gap-3">
-                  <Avatar name={name(r.user_id, r.username)} />
+                  <UserAvatar userId={r.user_id} username={r.username} name={name(r.user_id, r.username)} />
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-ink">{name(r.user_id, r.username)}</p>
                     <p className="truncate text-xs text-muted">
@@ -243,7 +244,7 @@ function Members() {
                 return (
                   <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto_2.5rem] items-center gap-3 rounded-2xl px-3 py-2.5 hover:bg-surface-muted sm:grid-cols-[minmax(0,1fr)_9rem_8rem_2.5rem] sm:gap-4">
                     <div className="flex min-w-0 items-center gap-3">
-                      <Avatar name={name(m.user_id, m.username)} variant={isMe ? "solid" : "soft"} />
+                      <UserAvatar userId={m.user_id} username={m.username} name={name(m.user_id, m.username)} variant={isMe ? "solid" : "soft"} />
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-ink">{name(m.user_id, m.username)}</p>
                         <p className="truncate text-xs text-muted">
@@ -293,7 +294,7 @@ function Members() {
         <ul className="flex flex-1 flex-col gap-2">
           {(blocked.data ?? []).map((b) => (
             <li key={b.id} className="flex items-center gap-3 rounded-2xl bg-surface-muted px-4 py-3">
-              <Avatar name={b.username ?? "?"} size="sm" />
+              <UserAvatar userId={b.user_id} username={b.username} name={b.username ?? "?"} size="sm" />
               <p className="min-w-0 flex-1 truncate font-semibold text-ink">@{b.username ?? b.user_id}</p>
               <Button
                 size="sm"

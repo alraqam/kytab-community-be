@@ -62,7 +62,7 @@ export function TwoFactorForm() {
         description={
           mode === "totp"
             ? "Autentifikator ilovasidagi 6 xonali kodni kiriting."
-            : "Hisobni yoqqaningizda saqlab qo'ygan zaxira kodlardan birini kiriting."
+            : "Ikki bosqichli himoyani yoqqaningizda saqlab qo'ygan zaxira kodlardan birini kiriting."
         }
       />
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
@@ -97,7 +97,7 @@ export function TwoFactorForm() {
           {mode === "totp" ? "Zaxira kod bilan kirish" : "Ilovadagi kod bilan kirish"}
         </button>
         <Link href={withNext("/kirish", next)} onClick={() => authHandoff.clear("preAuth")} className="text-muted hover:text-primary">
-          Boshqa hisob
+          Boshqa akkaunt
         </Link>
       </div>
     </>

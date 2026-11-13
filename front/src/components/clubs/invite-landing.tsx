@@ -134,6 +134,7 @@ export function InviteLanding({ code }: { code: string }) {
       {error && <Alert tone="error" className="mb-4">{error}</Alert>}
       <InviteCard
         inviterName={inviter}
+        inviter={{ id: link.created_by_id, username: link.created_by_username }}
         sentAt={link.created_at}
         club={club}
         progress={progress}
