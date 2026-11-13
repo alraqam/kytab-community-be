@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock, ShieldCheck } from "lucide-react";
+import { Eye, Lock, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { BackLink, Container, PageShell } from "@/components/layout";
 import { ButtonLink, EmptyState } from "@/components/ui";
@@ -23,7 +23,7 @@ export function RoomPage({ back, width = "narrow", access = "member", children, 
   const backLink = back ?? { href: `/davra/${room.clubId}`, label: room.club.name };
 
   let body = children;
-  if (!room.isMember) {
+  if (!room.canView) {
     body = (
       <EmptyState
         icon={<Lock />}
@@ -47,8 +47,21 @@ export function RoomPage({ back, width = "narrow", access = "member", children, 
     <PageShell>
       <Container width={width} className={className ?? "pt-6 pb-4 sm:pt-10"}>
         <BackLink href={backLink.href}>{backLink.label}</BackLink>
+        {room.isStaffViewer && room.canView && <StaffViewNotice className="mt-5" />}
         <div className="mt-6 sm:mt-8">{body}</div>
       </Container>
     </PageShell>
+  );
+}
+
+/** Shown to admins and the assigned platform moderator who read a club they are not a member of. */
+export function StaffViewNotice({ className }: { className?: string }) {
+  return (
+    <p role="note" className={`flex items-start gap-2.5 rounded-2xl bg-violet-soft px-4 py-3 text-[0.875rem] text-violet ${className ?? ""}`}>
+      <Eye className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>
+        Siz bu klubni <b className="font-semibold">platforma xodimi</b> sifatida ko&apos;ryapsiz: hamma bosqichlar ochiq, lekin yozish, ovoz berish va javob berish faqat a&apos;zolar uchun. Har bir ko&apos;rish audit jurnaliga yoziladi.
+      </span>
+    </p>
   );
 }

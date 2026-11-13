@@ -7,6 +7,7 @@
 import type { Api } from "@/lib/api/contract";
 import { ApiError } from "@/lib/api/http";
 import type {
+  CurrentReading,
   FollowState,
   ClubActivityItem,
   FeedItemView,
@@ -22,6 +23,7 @@ import type {
   ProfileReading,
   ProfileVisibility,
 } from "@/lib/api/types";
+import { currentlyReading } from "./library";
 import { mockAccounts } from "./accounts";
 import { mockDb, mutate } from "./db";
 import { seedClubExtras, seedClubs, seedFeed, seedNotifications, seedPageCounts, seedUsers, seedWorks } from "./seed";
@@ -429,6 +431,9 @@ function clubActivity(userId: number): ClubActivityItem[] {
 }
 
 /** Personal progress per club in mocks (club id → [milestone, percent]). */
+/** Days until the current stage's date, per club (orders the home hero card). */
+const CLUB_DEADLINE: Record<number, number> = { 1: 2, 3: 5, 4: 9 };
+
 const CLUB_PROGRESS: Record<number, [string, number]> = {
   1: ["2-bosqich", 41],
   3: ["3-bosqich", 66],
@@ -608,20 +613,57 @@ export const socialMocks: Pick<Api, "notifications" | "feed" | "social"> = {
         };
       });
       const inQodiriy = clubs.some((c) => c.club_id === 1);
+      // Hero card = the "O'qiyapman" shelf plus the books the user's clubs are reading (each once).
+      // A shelf book a club is reading carries the club's stage. Club stages by nearest date first,
+      // then the rest by latest progress.
+      const shelf = currentlyReading(userId);
+      const reading: CurrentReading[] = shelf.map((p) => {
+        const club = clubs.find((c) => c.work_id === p.work.id);
+        const pages = p.total_pages ?? seedPageCounts[p.work.id] ?? null;
+        const stage = club ? Number(/\d+/.exec(club.milestone_label ?? "")?.[0] ?? 1) : 0;
+        return {
+          club_id: club?.club_id ?? null,
+          club_name: club?.club_name ?? null,
+          work_id: p.work.id,
+          work_title: p.work.canonical_title,
+          cover_url: p.work.cover_url,
+          author: authorOf(p.work.id),
+          milestone_label: club?.milestone_label ?? null,
+          target_page: club && pages ? Math.round((pages / 4) * stage) : null,
+          target_date: club ? daysFromNow(CLUB_DEADLINE[club.club_id] ?? 6) : null,
+          pages_read: p.pages_read,
+          total_pages: p.total_pages,
+          progress: p.percent ?? 0,
+          updated_at: p.updated_at,
+        };
+      });
+      for (const club of clubs) {
+        if (!club.work_id || !club.work_title || reading.some((r) => r.work_id === club.work_id)) continue;
+        const pages = seedPageCounts[club.work_id] ?? null;
+        const stage = Number(/\d+/.exec(club.milestone_label ?? "")?.[0] ?? 1);
+        reading.push({
+          club_id: club.club_id,
+          club_name: club.club_name,
+          work_id: club.work_id,
+          work_title: club.work_title,
+          author: authorOf(club.work_id),
+          milestone_label: club.milestone_label,
+          target_page: pages ? Math.round((pages / 4) * stage) : null,
+          target_date: daysFromNow(CLUB_DEADLINE[club.club_id] ?? 6),
+          progress: club.progress ?? 0,
+        });
+      }
+      reading.sort((x, y) =>
+        x.target_date && y.target_date
+          ? x.target_date.localeCompare(y.target_date)
+          : x.target_date
+            ? -1
+            : y.target_date
+              ? 1
+              : (y.updated_at ?? "").localeCompare(x.updated_at ?? ""),
+      );
       return reply({
-        current: inQodiriy
-          ? {
-              club_id: 1,
-              club_name: clubName(1),
-              work_id: 1,
-              work_title: "O'tkan kunlar",
-              author: authorOf(1),
-              milestone_label: "2-bosqich",
-              target_page: 184,
-              target_date: daysFromNow(2),
-              progress: Math.round((150 / (seedPageCounts[1] ?? 368)) * 100),
-            }
-          : null,
+        reading,
         clubs,
         new_posts: inQodiriy ? 7 : 0,
         new_polls: inQodiriy ? 1 : 0,

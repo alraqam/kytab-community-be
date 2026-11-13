@@ -30,9 +30,9 @@ function Events() {
   const router = useRouter();
   const params = useSearchParams();
   const [creating, setCreating] = useState(params.get("yangi") === "1");
-  const events = useQuery(() => (room.isMember ? api.activities.allEvents(room.clubId) : Promise.resolve([])), [room.clubId, room.isMember]);
+  const events = useQuery(() => (room.canView ? api.activities.allEvents(room.clubId) : Promise.resolve([])), [room.clubId, room.canView]);
   const now = useNow();
-  if (!room.isMember) return null;
+  if (!room.canView) return null;
 
   const list = events.data ?? [];
   const upcoming = list.filter((e) => new Date(e.end_at).getTime() >= now).sort((a, b) => a.start_at.localeCompare(b.start_at));
@@ -94,7 +94,7 @@ function EventList({ title, events, empty, muted }: { title: string; events: Get
               href={`/davra/${room.clubId}/uchrashuvlar/${e.id}`}
               className={cn("flex items-center gap-4 rounded-card p-4 shadow-card transition-shadow hover:shadow-pop sm:p-5", muted ? "bg-surface" : "bg-violet-soft")}
             >
-              <DateTile date={e.start_at} className={muted ? "bg-violet-muted" : undefined} />
+              <DateTile date={e.start_at} className={muted ? "bg-violet-soft text-violet" : undefined} />
               <div className="min-w-0 flex-1">
                 <h3 className="font-semibold text-ink">{e.title}</h3>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted">

@@ -1,17 +1,18 @@
 "use client";
 
-import { Library, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import { Library, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BackLink, Container, PageShell } from "@/components/layout";
-import { Alert, BookCover, Button, ButtonLink, ConfirmModal, DropdownMenu, EmptyState, Input, Modal, Select, useToast } from "@/components/ui";
+import { Alert, BookCover, Button, ButtonLink, ConfirmModal, DropdownMenu, EmptyState, Input, Modal, useToast } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { ShelfVisibility } from "@/lib/api/types";
 import { useQuery } from "@/lib/api/use-query";
 import { authorNames, isDefaultShelfName } from "@/lib/library/catalog";
 import { libraryErrorMessage } from "@/lib/library/errors";
-import { shelfName, STATUS_LABEL, VISIBILITY_OPTIONS } from "@/lib/library/labels";
+import { shelfName, STATUS_LABEL } from "@/lib/library/labels";
+import { pillIconButton, VisibilityPill } from "./visibility-pill";
 
 /** One of the user's own shelves (ours): books, rename, privacy, delete. */
 export function CustomShelfPage({ shelfId }: { shelfId: number }) {
@@ -26,16 +27,6 @@ export function CustomShelfPage({ shelfId }: { shelfId: number }) {
   async function setVisibility(v: ShelfVisibility) {
     try {
       await api.library.shelves.setVisibility(shelfId, v);
-      shelf.reload();
-    } catch (e) {
-      toast.error(libraryErrorMessage(e));
-    }
-  }
-
-  async function removeBook(workId: number, title: string) {
-    try {
-      await api.library.shelves.removeFromShelf(shelfId, workId);
-      toast.success(`«${title}» javondan olindi`);
       shelf.reload();
     } catch (e) {
       toast.error(libraryErrorMessage(e));
@@ -69,14 +60,8 @@ export function CustomShelfPage({ shelfId }: { shelfId: number }) {
                 <h1 className="text-3xl font-bold tracking-tight break-words text-ink sm:text-5xl">{shelfName(data.shelf)}</h1>
                 <p className="mt-2 text-[0.9375rem] text-muted">{data.books.length} kitob</p>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <Select
-                  aria-label="Kim ko'ra oladi"
-                  value={data.shelf.visibility}
-                  onChange={(e) => setVisibility(e.target.value as ShelfVisibility)}
-                  options={VISIBILITY_OPTIONS}
-                  className="w-52"
-                />
+              <div className="flex w-full items-center gap-3 sm:w-auto">
+                <VisibilityPill value={data.shelf.visibility} onChange={setVisibility} className="max-sm:flex-1" />
                 {custom && (
                   <DropdownMenu
                     items={[
@@ -84,9 +69,9 @@ export function CustomShelfPage({ shelfId }: { shelfId: number }) {
                       { label: "Javonni o'chirish", icon: <Trash2 />, danger: true, onSelect: () => setDeleting(true) },
                     ]}
                     trigger={(props) => (
-                      <Button {...props} variant="outline" size="icon" aria-label="Javon amallari">
+                      <button type="button" {...props} aria-label="Javon amallari" className={pillIconButton}>
                         <MoreHorizontal className="size-5" />
-                      </Button>
+                      </button>
                     )}
                   />
                 )}
@@ -101,19 +86,10 @@ export function CustomShelfPage({ shelfId }: { shelfId: number }) {
                 action={<ButtonLink href="/kitoblar">Katalogni ochish</ButtonLink>}
               />
             ) : (
+              // Taking a book off this shelf is done on the book page («Javonlarim»), not with one tap here.
               <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-5">
                 {data.books.map((b) => (
                   <li key={b.item.id} className="relative flex flex-col rounded-card bg-surface p-3 shadow-card">
-                    {custom && (
-                      <button
-                        type="button"
-                        onClick={() => removeBook(b.work.id, b.work.canonical_title)}
-                        aria-label={`«${b.work.canonical_title}»ni javondan olish`}
-                        className="absolute top-2 right-2 z-10 inline-flex size-8 items-center justify-center rounded-full bg-surface text-muted shadow-card hover:text-danger"
-                      >
-                        <X className="size-4" />
-                      </button>
-                    )}
                     <Link href={`/kitoblar/${b.work.id}`} className="group flex justify-center rounded-panel bg-surface-muted px-3 py-4">
                       <BookCover title={b.work.canonical_title} src={b.work.cover_url} size="md" />
                     </Link>

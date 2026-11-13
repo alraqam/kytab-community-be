@@ -41,6 +41,7 @@ import {
   workYears,
   type LibraryState,
 } from "./library-seed";
+import { hydrateCatalog } from "./catalog-store";
 import { seedAuthors, seedSeries, seedUsers, seedWorks } from "./seed";
 
 const KEY = "kd.mock.library.v1";
@@ -71,6 +72,28 @@ function save<T>(fn: (s: LibraryState) => T): T {
 }
 
 const newId = (s: LibraryState) => ++s.nextId;
+
+// Librarian edits (phase 9) live on the seed arrays; load them before any catalog read.
+hydrateCatalog();
+
+/** Books on the user's "currently reading" shelf with their personal progress (home hero card). */
+export function currentlyReading(uid: number): { work: GetWork; pages_read: number; total_pages: number | null; percent: number | null; updated_at: string }[] {
+  const s = db();
+  const reading = shelvesOf(s, uid).find((x) => x.is_default && x.name === "currently_reading");
+  if (!reading) return [];
+  return s.items
+    .filter((i) => i.shelf_id === reading.id)
+    .map((i) => {
+      const work = seedWorks.find((w) => w.id === i.work_id);
+      const p = progressOf(s, uid, i.work_id);
+      const last = p?.logs.at(-1)?.log_date ?? p?.period.started_at ?? i.created_at;
+      return work ? { work, pages_read: p?.pages_read ?? 0, total_pages: p?.total_pages ?? null, percent: p?.percent ?? null, updated_at: last } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+}
+
+/** Library store access for the staff mocks (librarian queue). */
+export const libraryStore = { get: db, mutate: save, newId };
 const now = () => new Date().toISOString();
 
 function reply<T>(value: T): Promise<T> {

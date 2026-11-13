@@ -11,7 +11,7 @@ export default function SettingsLayout({ children }: LayoutProps<"/sozlamalar">)
         <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-[2.75rem]">Sozlamalar</h1>
         <p className="mt-2 text-[0.9375rem] text-muted sm:text-base">Profil, akkaunt xavfsizligi va maxfiylik. O&apos;zgarishlar saqlanganda darhol kuchga kiradi.</p>
 
-        <div className="mt-6 grid items-start gap-5 sm:mt-8 lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:gap-6">
+        <div className="mt-6 grid grid-cols-1 items-start gap-5 sm:mt-8 lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:gap-6">
           <Suspense fallback={<SettingsNav suspended />}>
             <SettingsNav />
           </Suspense>

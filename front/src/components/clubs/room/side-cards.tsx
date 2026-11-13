@@ -34,19 +34,19 @@ export function EventCard({ event }: { event: GetClubEvent }) {
   const rsvp = useRsvps(room.clubId, event.id);
   const href = `/davra/${room.clubId}/uchrashuvlar/${event.id}`;
   return (
-    <Card tone="violet" padding="md">
-      <Link href={href} className="group flex items-start gap-4">
-        <DateTile date={event.start_at} />
+    <Card tone="violet" padding="sm" className="h-full sm:p-6">
+      <Link href={href} className="group flex items-start gap-3 sm:gap-4">
+        <DateTile date={event.start_at} className="size-12 sm:size-14" />
         <div className="min-w-0">
-          <h3 className="text-lg leading-snug font-semibold text-ink group-hover:text-violet">{event.title}</h3>
+          <h3 className="line-clamp-2 text-base leading-snug font-semibold text-ink group-hover:text-violet sm:text-lg">{event.title}</h3>
           <p className="mt-1 text-sm text-muted">
             {formatWeekdayTime(event.start_at)}
             {event.location_text && ` · ${event.location_text}`}
           </p>
         </div>
       </Link>
-      <RsvpButtons className="mt-5" value={rsvp.mine} onChange={rsvp.answer} disabled={rsvp.loading} />
-      <p className="mt-3 text-sm text-violet">{rsvp.countOf("yes")} kishi boradi</p>
+      {room.isMember && <RsvpButtons className="mt-4 sm:mt-5" size="sm" value={rsvp.mine} onChange={rsvp.answer} disabled={rsvp.loading} />}
+      <p className="mt-2.5 text-[0.8125rem] text-violet sm:mt-3 sm:text-sm">{rsvp.countOf("yes")} kishi boradi</p>
     </Card>
   );
 }
@@ -63,16 +63,16 @@ export function PollCard({ poll }: { poll: GetVotingPoll }) {
   const max = Math.max(1, ...rows.map((r) => r.vote_count));
 
   return (
-    <Card padding="md">
+    <Card padding="sm" className="h-full sm:p-6">
       <Link href={`/davra/${room.clubId}/sorovnoma`} className="group block">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-lg font-semibold text-ink group-hover:text-primary">{details.data?.title ?? "Keyingi kitob?"}</h3>
+          <h3 className="text-base font-semibold text-ink group-hover:text-primary sm:text-lg">{details.data?.title ?? "Keyingi kitob?"}</h3>
           <Tag size="xs" tone="violet">
             {formatUntil(poll.closes_at)}
           </Tag>
         </div>
-        <ul className="mt-4 flex flex-col gap-3.5">
-          {rows.map((r) => (
+        <ul className="mt-3 flex flex-col gap-3 sm:mt-4 sm:gap-3.5">
+          {rows.slice(0, 3).map((r) => (
             <li key={r.candidate_id}>
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className={cn("min-w-0 truncate", r.candidate_id === mine ? "font-semibold text-ink" : "text-text")}>
@@ -108,15 +108,15 @@ export function SectionLinks() {
     ...(room.isManager ? [{ href: `${base}/azolar`, label: "Klubni boshqarish", icon: Settings2 }] : []),
   ];
   return (
-    <Card padding="sm">
+    <Card padding="sm" className="p-2 lg:p-4">
       <nav aria-label="Klub bo'limlari">
-        <ul className="flex flex-col">
+        <ul className="grid grid-cols-2 gap-1 lg:flex lg:flex-col lg:gap-0">
           {links.map(({ href, label, icon: Icon }) => (
-            <li key={href}>
-              <Link href={href} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[0.9375rem] font-semibold text-ink transition-colors hover:bg-surface-muted">
-                <Icon className="size-4.5 text-primary" aria-hidden />
-                <span className="flex-1">{label}</span>
-                <ChevronRight className="size-4 text-subtle" aria-hidden />
+            <li key={href} className="min-w-0">
+              <Link href={href} className="flex items-center gap-2 rounded-2xl px-2.5 py-2.5 text-[0.8125rem] font-semibold text-ink transition-colors hover:bg-surface-muted lg:gap-3 lg:px-3 lg:text-[0.9375rem]">
+                <Icon className="size-4 shrink-0 text-primary lg:size-4.5" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                <ChevronRight className="hidden size-4 text-subtle lg:block" aria-hidden />
               </Link>
             </li>
           ))}

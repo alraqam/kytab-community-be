@@ -3,8 +3,9 @@
 /*
  * Design tokens.
  * Every color the UI uses comes from these variables, so a theme is just
- * another [data-theme] block. Only "regular" is built for now; "dark" and
- * "warm" are empty slots that fall back to regular until they are designed.
+ * another [data-theme] block: "regular" (Kunduzgi), "warm" (Iliq) and
+ * "dark" (Tungi), from Kytab-Davra Round 4 / Round 5. Text/background pairs
+ * are checked for WCAG AA (4.5:1) in every theme.
  */
 :root,
 [data-theme="regular"] {
@@ -19,11 +20,14 @@
   /* Text */
   --c-ink: #0f2747;
   --c-text: #23344d;
-  --c-text-muted: #6b7687;
+  --c-text-muted: #606a79; /* WCAG AA: 4.8:1 on bg and soft tints */
   --c-text-subtle: #9aa4b2;
   --c-on-dark: #ffffff;
 
-  /* Brand */
+  /* Brand. `*-text` = the colour when used for text (dark mode needs lighter tints than fills). */
+  --c-primary-text: #1f5fa7;
+  --c-violet-text: #6656d5;
+  --c-danger-text: #c0292b;
   --c-primary: #1f5fa7;
   --c-primary-hover: #194f8d;
   --c-primary-soft: #e6f2fb;
@@ -32,14 +36,14 @@
   --c-dark-hover: #16325a;
 
   /* Accent (events, polls) */
-  --c-violet: #6a5ade;
+  --c-violet: #6656d5;
   --c-violet-soft: #f0eefd;
   --c-violet-muted: #c4bbfb;
 
   /* Status */
-  --c-success: #1d7f55;
+  --c-success: #1c7a52;
   --c-success-soft: #e4f5ec;
-  --c-warning: #a86512;
+  --c-warning: #9e5f11;
   --c-warning-soft: #fdf2e1;
   --c-danger: #c0292b;
   --c-danger-hover: #a52123;
@@ -99,12 +103,156 @@
   --shadow-cover: 0 10px 24px rgba(10, 30, 60, 0.28);
 }
 
-[data-theme="dark"] {
-  /* Tungi rejim: to be designed (Round 5). Falls back to regular. */
+[data-theme="warm"] {
+  /* Iliq rejim (Round 5, KW-*): cream paper, terracotta brand, dark-brown accents. */
+  --c-bg: #faf6f1;
+  --c-surface: #fffdfa;
+  --c-surface-muted: #f5ede4;
+  --c-surface-sunken: #efe5da;
+  --c-border: #ece1d5;
+  --c-border-strong: #dccdbd;
+
+  --c-ink: #2a1c12;
+  --c-text: #45352a;
+  --c-text-muted: #735c4b;
+  --c-text-subtle: #b3a191;
+  --c-on-dark: #ffffff;
+
+  --c-primary-text: #a8521d;
+  --c-violet-text: #86397f;
+  --c-danger-text: #b0302a;
+  --c-primary: #a8521d;
+  --c-primary-hover: #8f4518;
+  --c-primary-soft: #fde9d8;
+  --c-primary-soft-hover: #fadcc4;
+  --c-dark: #3a2a21;
+  --c-dark-hover: #4b382d;
+
+  --c-violet: #86397f;
+  --c-violet-soft: #f6e9f3;
+  --c-violet-muted: #e0bfda;
+
+  --c-success: #2c6e39;
+  --c-success-soft: #e8f3e3;
+  --c-warning: #8f530c;
+  --c-warning-soft: #fcefd9;
+  --c-danger: #b0302a;
+  --c-danger-hover: #952722;
+  --c-danger-soft: #fbe7e3;
+
+  --c-hero-from: #e59a64;
+  --c-hero-via: #cf743d;
+  --c-hero-to: #b3582a;
+  --c-hero-blob: #e7a374;
+  --c-hero-ring: rgba(255, 255, 255, 0.1);
+  --c-on-hero-soft: rgba(255, 255, 255, 0.2);
+  --c-on-hero-soft-hover: rgba(255, 255, 255, 0.28);
+
+  --c-avatar-1-bg: #e9f1e1;
+  --c-avatar-1-fg: #3f6f2e;
+  --c-avatar-2-bg: #f4e6f1;
+  --c-avatar-2-fg: #86397f;
+  --c-avatar-3-bg: #fde9d8;
+  --c-avatar-3-fg: #a8521d;
+  --c-avatar-4-bg: #fbeee2;
+  --c-avatar-4-fg: #9a4b1c;
+  --c-avatar-5-bg: #efe7f7;
+  --c-avatar-5-fg: #6a4697;
+  --c-avatar-6-bg: #f9e6e6;
+  --c-avatar-6-fg: #9b3a46;
+
+  --c-grad-1-from: #df915a;
+  --c-grad-1-to: #b8612c;
+  --c-grad-2-from: #6e4a33;
+  --c-grad-2-to: #3f2819;
+  --c-grad-3-from: #b47fbd;
+  --c-grad-3-to: #8a4f93;
+  --c-grad-4-from: #64733f;
+  --c-grad-4-to: #3d4924;
+  --c-grad-5-from: #7d6e3c;
+  --c-grad-5-to: #4f4523;
+  --c-grad-6-from: #a6625c;
+  --c-grad-6-to: #7a3d3a;
+  --c-grad-7-from: #8c6b4b;
+  --c-grad-7-to: #5e4530;
+  --c-grad-8-from: #7a4a5c;
+  --c-grad-8-to: #4c2a3a;
+
+  --c-overlay: rgba(42, 28, 18, 0.45);
+  --c-focus: rgba(168, 82, 29, 0.35);
+  --c-star: #d9902a;
+
+  --shadow-card: 0 1px 2px rgba(74, 44, 20, 0.04), 0 10px 32px rgba(74, 44, 20, 0.06);
+  --shadow-pop: 0 18px 50px rgba(74, 44, 20, 0.18);
+  --shadow-cover: 0 10px 24px rgba(60, 30, 10, 0.3);
 }
 
-[data-theme="warm"] {
-  /* Iliq rejim: to be designed (Round 5). Falls back to regular. */
+[data-theme="dark"] {
+  /* Tungi rejim (Round 5, KD-*): deep navy, blue brand; text tints lighter than fills. */
+  color-scheme: dark;
+  --c-bg: #0d1524;
+  --c-surface: #152137;
+  --c-surface-muted: #1b2a43;
+  --c-surface-sunken: #22324d;
+  --c-border: #23334d;
+  --c-border-strong: #31435f;
+
+  --c-ink: #e8eefa;
+  --c-text: #c9d4e5;
+  --c-text-muted: #97a6bd;
+  --c-text-subtle: #66768f;
+  --c-on-dark: #ffffff;
+
+  --c-primary-text: #72adf3;
+  --c-violet-text: #b6a4ff;
+  --c-danger-text: #ff8f8a;
+  --c-primary: #2a6cc2;
+  --c-primary-hover: #3479d0;
+  --c-primary-soft: #1b3253;
+  --c-primary-soft-hover: #22406a;
+  --c-dark: #2a3b58;
+  --c-dark-hover: #344868;
+
+  --c-violet: #6a4fd8;
+  --c-violet-soft: #2a2448;
+  --c-violet-muted: #4a3f86;
+
+  --c-success: #5fcf95;
+  --c-success-soft: #173a2c;
+  --c-warning: #f0b45a;
+  --c-warning-soft: #3b2c15;
+  --c-danger: #c93b3b;
+  --c-danger-hover: #d64a4a;
+  --c-danger-soft: #3d1f25;
+
+  --c-hero-from: #1d5ea8;
+  --c-hero-via: #164884;
+  --c-hero-to: #0d2546;
+  --c-hero-blob: #2c55b0;
+  --c-hero-ring: rgba(255, 255, 255, 0.06);
+  --c-on-hero-soft: rgba(255, 255, 255, 0.12);
+  --c-on-hero-soft-hover: rgba(255, 255, 255, 0.2);
+
+  --c-avatar-1-bg: #173a2c;
+  --c-avatar-1-fg: #6fd6a0;
+  --c-avatar-2-bg: #33213f;
+  --c-avatar-2-fg: #d29ae6;
+  --c-avatar-3-bg: #1b3253;
+  --c-avatar-3-fg: #7db6f5;
+  --c-avatar-4-bg: #3d2a1c;
+  --c-avatar-4-fg: #f2a66f;
+  --c-avatar-5-bg: #2a2448;
+  --c-avatar-5-fg: #b3a6ff;
+  --c-avatar-6-bg: #3d1f2c;
+  --c-avatar-6-fg: #f08fb0;
+
+  --c-overlay: rgba(3, 8, 18, 0.62);
+  --c-focus: rgba(114, 173, 243, 0.5);
+  --c-star: #f0b34a;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 32px rgba(0, 0, 0, 0.25);
+  --shadow-pop: 0 18px 50px rgba(0, 0, 0, 0.5);
+  --shadow-cover: 0 10px 24px rgba(0, 0, 0, 0.45);
 }
 
 @theme inline {
@@ -217,5 +365,25 @@ body {
   }
   to {
     opacity: 1;
+  }
+}
+
+/*
+ * Brand colours used as text read from the `*-text` tokens (lighter in dark mode).
+ * :where() keeps specificity at one class, so hover:/group-hover: variants still win.
+ */
+@layer utilities {
+  :where(html) .text-primary,
+  :where(html) .hover\:text-primary:hover,
+  :where(html) .group:hover .group-hover\:text-primary {
+    color: var(--c-primary-text);
+  }
+  :where(html) .text-violet,
+  :where(html) .group:hover .group-hover\:text-violet {
+    color: var(--c-violet-text);
+  }
+  :where(html) .text-danger,
+  :where(html) .hover\:text-danger:hover {
+    color: var(--c-danger-text);
   }
 }

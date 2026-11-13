@@ -200,8 +200,8 @@ export const realSocial: Pick<Api, "notifications" | "feed" | "social"> = {
           };
         }),
       );
-      // [pending backend] "Hozir o'qiyapsiz" needs personal progress; unread counts need an endpoint.
-      return { current: null, clubs, new_posts: 0, new_polls: 0 };
+      // [pending backend] "Hozir o'qiyapsiz" needs personal progress per club; unread counts need an endpoint.
+      return { reading: [], clubs, new_posts: 0, new_polls: 0 };
     },
     async rsvp(clubId, eventId, status) {
       await request(`/clubs/${clubId}/events/${eventId}/rsvp/`, { method: "POST", body: { status } });

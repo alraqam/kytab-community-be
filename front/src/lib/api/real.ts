@@ -25,6 +25,7 @@ import { languageCodes } from "@/lib/clubs/labels";
 import { realLibraryApi } from "./library-real";
 import { realSocial } from "./social-real";
 import { realAccountApi } from "./real-account";
+import { realPlatformApi, realStaffApi } from "./real-staff";
 
 /** Talks to the FastAPI backend under /api/v1. */
 export const realApi: Api = {
@@ -151,6 +152,8 @@ export const realApi: Api = {
 
   library: realLibraryApi,
   account: realAccountApi,
+  staff: realStaffApi,
+  platform: realPlatformApi,
 };
 
 /* ---------- discovery on top of GET /clubs/public ---------- */

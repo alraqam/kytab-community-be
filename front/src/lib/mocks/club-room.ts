@@ -21,6 +21,7 @@ import { mockAccounts } from "./accounts";
 import { mockDb, mutate, nextId } from "./db";
 import { extraPeople, roomDb, roomMutate, roomNextId } from "./club-room-store";
 import { seedWorks } from "./seed";
+import { staffHasClubAccess } from "./staff";
 
 const LATENCY_MS = 180;
 
@@ -50,13 +51,17 @@ const isManager = (clubId: number) => {
   return r === "club_owner" || r === "club_moderator";
 };
 const isOwner = (clubId: number) => role(clubId, me()?.id) === "club_owner";
+/** Admin, or the club's assigned platform moderator, who is not a member (backend `bypasses_spoiler_gate`). */
+const isStaffViewer = (clubId: number) => !isMember(clubId) && staffHasClubAccess(clubId, me()?.id);
 
 /** Same answer as the backend for clubs the user cannot see. */
-function guard(clubId: number, need: "member" | "manager" | "owner" = "member"): Promise<never> | null {
+/** "view" = read-only access: members, plus admins and the assigned platform moderator (backend `can_view_club`). */
+function guard(clubId: number, need: "view" | "member" | "manager" | "owner" = "member"): Promise<never> | null {
   roomDb(); // makes sure the club room's extra members exist in the shared store
   if (!me()) return fail(401, "Not authenticated");
   const club = mockDb().clubs.find((c) => c.id === clubId && !c.is_archived);
   if (!club) return fail(404, "Club not found");
+  if (need === "view" && isStaffViewer(clubId)) return null;
   if (!isMember(clubId)) return club.club_type === "public" ? fail(403, "Not a club member") : fail(404, "Club not found");
   if (need === "manager" && !isManager(clubId)) return fail(403, "Only the owner or moderators can do this");
   if (need === "owner" && !isOwner(clubId)) return fail(403, "Only the owner can do this");
@@ -186,12 +191,12 @@ export const mockSessions: SessionsApi = {
     return reply(undefined);
   },
   myProgress(clubId, sessionId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(myProgressRow(sessionId) ?? null);
   },
   membersProgress(clubId, sessionId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(roomDb().progress.filter((p) => p.session_id === sessionId));
   },
@@ -228,7 +233,7 @@ export const mockSessions: SessionsApi = {
     return reply(row);
   },
   prompts(clubId, _sessionId, milestoneId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(roomDb().prompts.filter((p) => p.milestone_id === milestoneId));
   },
@@ -285,7 +290,7 @@ function clubThreads(clubId: number): GetThread[] {
   return roomDb().threads.filter((t) => (t.is_general ? threadClub(t) === clubId : sessionIds.has(t.session_id ?? -1)));
 }
 
-function postsGuard(thread: GetThread, clubId: number, need: "member" | "manager" = "member") {
+function postsGuard(thread: GetThread, clubId: number, need: "view" | "member" | "manager" = "member") {
   const g = guard(clubId, need);
   if (g) return g;
   if (!threadOf(thread.id)) return fail(404, "Thread not found");
@@ -294,18 +299,18 @@ function postsGuard(thread: GetThread, clubId: number, need: "member" | "manager
 
 export const mockThreads: ThreadsApi = {
   general(clubId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(clubThreads(clubId).filter((t) => t.is_general));
   },
   // [pending backend] the backend answers 403 for unreached milestones; mocks list the titles (design K-Discussions).
   forMilestone(clubId, sessionId, milestoneId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(roomDb().threads.filter((t) => t.session_id === sessionId && t.milestone_id === milestoneId));
   },
   get(clubId, threadId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     const t = clubThreads(clubId).find((x) => x.id === threadId);
     return t ? reply(t) : fail(404, "Thread not found");
@@ -376,9 +381,9 @@ export const mockThreads: ThreadsApi = {
     return reply(undefined);
   },
   posts(thread, clubId) {
-    const g = postsGuard(thread, clubId);
+    const g = postsGuard(thread, clubId, "view");
     if (g) return g;
-    const open = milestoneOpen(thread.milestone_id);
+    const open = isStaffViewer(clubId) || milestoneOpen(thread.milestone_id);
     const list = roomDb()
       .posts.filter((p) => p.thread_id === thread.id)
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
@@ -386,7 +391,7 @@ export const mockThreads: ThreadsApi = {
     return reply(list);
   },
   revealPost(thread, clubId, postId) {
-    const g = postsGuard(thread, clubId);
+    const g = postsGuard(thread, clubId, "view");
     if (g) return g;
     const p = roomDb().posts.find((x) => x.id === postId && x.thread_id === thread.id);
     return p ? reply(p) : fail(404, "Post not found");
@@ -457,7 +462,7 @@ export const mockThreads: ThreadsApi = {
     return reply(undefined);
   },
   reactions(thread, clubId, postId) {
-    const g = postsGuard(thread, clubId);
+    const g = postsGuard(thread, clubId, "view");
     if (g) return g;
     return reply(roomDb().reactions.filter((r) => r.post_id === postId));
   },
@@ -503,17 +508,17 @@ function closeExpiredPolls() {
 
 export const mockActivities: ActivitiesApi = {
   futureEvents(clubId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(eventsOf(clubId).filter((e) => new Date(e.end_at).getTime() >= Date.now()));
   },
   allEvents(clubId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(eventsOf(clubId));
   },
   event(clubId, eventId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     const e = eventsOf(clubId).find((x) => x.id === eventId);
     return e ? reply(e) : fail(404, "Event not found");
@@ -549,12 +554,12 @@ export const mockActivities: ActivitiesApi = {
     return reply(undefined);
   },
   rsvps(clubId, eventId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(roomDb().rsvps.filter((r) => r.event_id === eventId));
   },
   rsvpResults(clubId, eventId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     const counts: Record<string, number> = {};
     for (const r of roomDb().rsvps.filter((x) => x.event_id === eventId)) counts[r.response] = (counts[r.response] ?? 0) + 1;
@@ -576,7 +581,7 @@ export const mockActivities: ActivitiesApi = {
     return reply(row);
   },
   reminder(clubId, eventId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     const key = `${me()!.id}:${eventId}`;
     const value = roomDb().reminders[key];
@@ -592,13 +597,13 @@ export const mockActivities: ActivitiesApi = {
   },
 
   activePoll(clubId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     closeExpiredPolls();
     return reply(roomDb().polls.find((p) => p.club_id === clubId && p.status === "active") ?? null);
   },
   polls(clubId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     closeExpiredPolls();
     return reply(
@@ -608,7 +613,7 @@ export const mockActivities: ActivitiesApi = {
     );
   },
   pollDetails(clubId, pollId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     const d = roomDb().pollDetails[pollId];
     return reply({ poll_id: pollId, title: d?.title ?? "Keyingi kitob", description: d?.description ?? null });
@@ -674,7 +679,7 @@ export const mockActivities: ActivitiesApi = {
     return reply(undefined);
   },
   candidates(clubId, pollId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(roomDb().candidates.filter((c) => c.poll_id === pollId));
   },
@@ -691,7 +696,7 @@ export const mockActivities: ActivitiesApi = {
     return reply(row);
   },
   votes(clubId, pollId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(roomDb().votes.filter((v) => v.poll_id === pollId));
   },
@@ -714,7 +719,7 @@ export const mockActivities: ActivitiesApi = {
     return reply(row);
   },
   pollResults(clubId, pollId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     const db = roomDb();
     return reply(
@@ -724,7 +729,7 @@ export const mockActivities: ActivitiesApi = {
     );
   },
   nominations(clubId, pollId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(roomDb().nominations.filter((n) => n.poll_id === pollId));
   },
@@ -947,7 +952,7 @@ export const mockClubAdmin: ClubAdminApi = {
     return reply(undefined);
   },
   settings(clubId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(roomDb().settings[clubId] ?? defaultSettings(clubId));
   },
@@ -966,7 +971,7 @@ export const mockClubAdmin: ClubAdminApi = {
     return reply(next);
   },
   notifyLevel(clubId) {
-    const g = guard(clubId);
+    const g = guard(clubId, "view");
     if (g) return g;
     return reply(roomDb().notify[`${me()!.id}:${clubId}`] ?? "all");
   },

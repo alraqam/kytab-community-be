@@ -89,6 +89,8 @@ export interface ComplaintFilter {
   category?: ComplaintCategory;
   status?: ComplaintStatus;
   is_escalated?: boolean;
+  /** Complaints about this club or posts in its threads. [pending backend: applied on the client] */
+  club_id?: number;
 }
 
 /* ---------- admin: users and clubs ---------- */
@@ -258,3 +260,48 @@ export interface AuditLogFilter {
   object_type?: string;
   object_id?: number;
 }
+
+/* ---------- request bodies (identity/users, catalog, complaint, clubs) ---------- */
+
+export interface UpdateUserRole {
+  role: UserRole;
+}
+
+export interface UpdateUserActivity {
+  is_active: boolean;
+}
+
+/** trust_safety WarnComplaintTarget (max 500 chars). */
+export interface WarnComplaintTarget {
+  message: string;
+}
+
+export interface MergeWork {
+  source_work_id: number;
+}
+
+export interface SetLibrarianSubmissionWork {
+  resulting_work_id: number;
+}
+
+export interface AssignPlatformManager {
+  user_id: number;
+}
+
+/** catalog/books CreateEdition */
+export interface CreateEdition {
+  work_id: number;
+  title: string;
+  language: string;
+  google_books_id: string;
+  open_library_id: string;
+  publisher: string | null;
+  published_year: number | null;
+  pages_count: number | null;
+  isbn: string | null;
+  cover_url: string | null;
+}
+
+export type UpdateEdition = Partial<Omit<CreateEdition, "work_id" | "google_books_id" | "open_library_id">> & {
+  is_primary?: boolean | null;
+};

@@ -26,10 +26,10 @@ export function PollPage() {
 
 function Polls() {
   const room = useClubRoom();
-  const polls = useQuery(() => (room.isMember ? api.activities.polls(room.clubId) : Promise.resolve([])), [room.clubId, room.isMember]);
+  const polls = useQuery(() => (room.canView ? api.activities.polls(room.clubId) : Promise.resolve([])), [room.clubId, room.canView]);
   const [selected, setSelected] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
-  if (!room.isMember) return null;
+  if (!room.canView) return null;
 
   const list = polls.data ?? [];
   const active = list.find((p) => p.status === "active") ?? null;
@@ -213,7 +213,7 @@ function PollView({ poll, onChanged }: { poll: GetVotingPoll; onChanged(): void 
           </button>
         </h2>
         <div className="flex flex-wrap gap-2">
-          {isOpen && (
+          {isOpen && room.isMember && (
             <Button variant="soft" size="sm" leftIcon={<Plus className="size-4" />} onClick={() => setNominating(true)}>
               Kitob taklif qilish
             </Button>
@@ -234,8 +234,8 @@ function PollView({ poll, onChanged }: { poll: GetVotingPoll; onChanged(): void 
           const winner = !isOpen && i === 0 && r.vote_count > 0;
           return (
             <li key={r.candidate_id}>
-              <Card padding="sm" className={cn("flex items-center gap-4 sm:px-5", (isMine || winner) && "ring-1 ring-violet")}>
-                <BookCover title={r.work_title ?? "Kitob"} src={work?.cover_url} size="sm" className="hidden xs:block" />
+              <Card padding="sm" className={cn("flex flex-wrap items-center gap-x-4 gap-y-3 sm:flex-nowrap sm:px-5", (isMine || winner) && "ring-1 ring-violet")}>
+                <BookCover title={r.work_title ?? "Kitob"} src={work?.cover_url} size="sm" className="hidden h-16 w-11 xs:block sm:h-auto sm:w-auto" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-semibold text-ink">{r.work_title}</h3>
@@ -260,13 +260,13 @@ function PollView({ poll, onChanged }: { poll: GetVotingPoll; onChanged(): void 
                     <span className="w-14 shrink-0 text-right text-sm font-semibold text-ink">{r.vote_count} ovoz</span>
                   </div>
                 </div>
-                {isOpen && (
+                {isOpen && room.isMember && (
                   <Button
                     size="sm"
                     loading={voting === r.candidate_id}
                     disabled={isMine || voting !== null}
                     onClick={() => vote(r.candidate_id)}
-                    className={cn("shrink-0", isMine ? "bg-violet text-on-dark disabled:opacity-100" : "bg-violet-soft text-violet hover:bg-violet-muted/40")}
+                    className={cn("shrink-0 max-sm:w-full", isMine ? "bg-violet text-on-dark disabled:opacity-100" : "bg-violet-soft text-violet hover:bg-violet-muted/40")}
                     leftIcon={isMine ? <Check className="size-4" /> : undefined}
                   >
                     {isMine ? "Ovoz berildi" : mine ? "Ovozni o'zgartirish" : "Ovoz berish"}
@@ -288,8 +288,8 @@ function PollView({ poll, onChanged }: { poll: GetVotingPoll; onChanged(): void 
           </h2>
           <ul className="flex flex-col gap-2">
             {visiblePending.map((n) => (
-              <li key={n.id} className="flex flex-wrap items-center gap-3 rounded-card bg-surface px-5 py-3.5 shadow-card">
-                <div className="min-w-0 flex-1">
+              <li key={n.id} className="flex flex-wrap items-center gap-3 rounded-card bg-surface px-4 py-3.5 shadow-card sm:px-5">
+                <div className="min-w-[11rem] flex-1">
                   <p className="font-semibold text-ink">{n.work_title}</p>
                   <p className="text-sm text-muted">{name(n.nominated_by_id, n.nominated_by_username)} taklif qildi</p>
                 </div>

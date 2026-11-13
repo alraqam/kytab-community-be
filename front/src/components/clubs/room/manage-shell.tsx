@@ -33,7 +33,7 @@ function ManageHeader() {
     { href: `${base}/shikoyatlar`, label: "Shikoyatlar" },
   ];
   return (
-    <nav aria-label="Boshqaruv bo'limlari" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-surface p-1.5 shadow-card [scrollbar-width:none]">
+    <nav aria-label="Boshqaruv bo'limlari" className="inline-flex max-w-full flex-wrap gap-1 rounded-[1.375rem] bg-surface p-1 shadow-card sm:flex-nowrap sm:overflow-x-auto sm:rounded-full sm:p-1.5 [scrollbar-width:none]">
         {tabs.map((t) => {
           const active = pathname === t.href;
           return (
@@ -42,7 +42,7 @@ function ManageHeader() {
               href={t.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "inline-flex h-9 shrink-0 items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors",
+                "inline-flex h-8 shrink-0 items-center rounded-full px-3 text-[0.8125rem] font-semibold whitespace-nowrap transition-colors sm:h-9 sm:px-4 sm:text-sm",
                 active ? "bg-primary-soft text-primary" : "text-ink hover:bg-surface-muted",
               )}
             >

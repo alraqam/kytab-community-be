@@ -25,6 +25,8 @@ export interface PostContext {
   canModerate: boolean;
   /** Locked threads take no new posts or edits. */
   locked: boolean;
+  /** Staff reading a club they are not in: reactions and replies are shown but can't be added. */
+  readOnly?: boolean;
   roleOf(userId: number | null): MemberRole | null;
   name(userId: number | null, username: string | null): string;
   reload(): void;
@@ -203,7 +205,7 @@ export function PostItem({ post, ctx, replies = [], depth = 0 }: PostItemProps) 
         {!post.deleted_at && !hidden && !editing && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Reactions ctx={ctx} postId={post.id} />
-            {depth === 0 && !ctx.locked && ctx.open && (
+            {depth === 0 && !ctx.locked && ctx.open && !ctx.readOnly && (
               <button
                 type="button"
                 onClick={() => setReplying((v) => !v)}
@@ -313,6 +315,7 @@ function Reactions({ ctx, postId }: { ctx: PostContext; postId: number }) {
           aria-pressed={!!g.mine}
           aria-label={`${g.emoji} ${g.count}`}
           onClick={() => toggle(g.emoji)}
+          disabled={ctx.readOnly}
           className={cn(
             "inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-sm transition-colors",
             g.mine ? "bg-primary-soft font-semibold text-primary ring-1 ring-primary/30" : "bg-surface-muted text-ink hover:bg-surface-sunken",
@@ -322,6 +325,7 @@ function Reactions({ ctx, postId }: { ctx: PostContext; postId: number }) {
           {g.count}
         </button>
       ))}
+      {!ctx.readOnly && (
       <button
         type="button"
         aria-label="Reaksiya qo'shish"
@@ -331,7 +335,8 @@ function Reactions({ ctx, postId }: { ctx: PostContext; postId: number }) {
       >
         <SmilePlus className="size-4" />
       </button>
-      {picker && (
+      )}
+      {picker && !ctx.readOnly && (
         <div role="menu" aria-label="Reaksiyalar" className="absolute bottom-full left-0 z-20 mb-2 flex gap-1 rounded-full bg-surface p-1.5 shadow-pop">
           {REACTIONS.map((e) => (
             <button key={e} type="button" role="menuitem" onClick={() => toggle(e)} className="inline-flex size-9 items-center justify-center rounded-full text-lg hover:bg-surface-muted">

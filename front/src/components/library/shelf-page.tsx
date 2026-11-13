@@ -1,17 +1,19 @@
 "use client";
 
-import { ChevronRight, Plus } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Library, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Container, PageShell } from "@/components/layout";
-import { Alert, Avatar, BookCover, Button, ButtonLink, Card, EmptyState, Input, Modal, ProgressBar, Segmented, Tag, Toggle, useToast } from "@/components/ui";
+import { Alert, Avatar, BookCover, Button, ButtonLink, Card, DropdownMenu, EmptyState, Input, Modal, ProgressBar, Segmented, Tag, useToast, type DropdownItem } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { ShelfBook, ShelfDefault, ShelfWithBooks } from "@/lib/api/types";
+import type { ShelfVisibility } from "@/lib/api/types";
 import { useQuery } from "@/lib/api/use-query";
 import { useSession } from "@/lib/auth/session";
 import { authorNames, isDefaultShelfName } from "@/lib/library/catalog";
 import { libraryErrorMessage } from "@/lib/library/errors";
-import { STATUS_LABEL } from "@/lib/library/labels";
+import { STATUS_LABEL, VISIBILITY_LABEL } from "@/lib/library/labels";
+import { VisibilityPill } from "./visibility-pill";
 import { useShelfStatuses } from "@/lib/library/use-statuses";
 import { paths } from "@/lib/social/paths";
 import { BookTile } from "./book-card";
@@ -33,6 +35,7 @@ export function ShelfPage() {
   const goal = useQuery(() => api.library.goals.progress(year), [year]);
   const clubs = useQuery(() => api.clubs.myMemberships(), []);
   const [tab, setTab] = useState<Tab>("all");
+  const [newShelf, setNewShelf] = useState(false);
   const [progressFor, setProgressFor] = useState<ShelfBook | null>(null);
   const [finishedFor, setFinishedFor] = useState<ShelfBook | null>(null);
 
@@ -84,7 +87,17 @@ export function ShelfPage() {
           </div>
         </div>
 
-        <Segmented label="Javonlar" options={tabs} value={tab} onChange={setTab} className="mt-6" />
+        {/* Phones: reading goal, then the tabs-and-shelves dropdown, then who can see the shelf. */}
+        {goal.data && <GoalCard data={goal.data} editable onChanged={goal.reload} className="mt-6 lg:hidden" />}
+        <div className="mt-4 flex flex-col gap-3 sm:hidden">
+          <ShelfPicker<Tab> tabs={tabs} tab={tab} onTab={setTab} shelves={custom} onNewShelf={() => setNewShelf(true)} />
+          {library.data && <DefaultVisibility shelves={shelves.filter((s) => s.shelf.is_default)} onChanged={library.reload} className="w-full" />}
+        </div>
+        <div className="mt-6 hidden items-center justify-between gap-3 sm:flex">
+          <Segmented label="Javonlar" options={tabs} value={tab} onChange={setTab} className="min-w-0" />
+          {library.data && <DefaultVisibility shelves={shelves.filter((s) => s.shelf.is_default)} onChanged={library.reload} className="shrink-0" />}
+        </div>
+        <NewShelfModal open={newShelf} onClose={() => setNewShelf(false)} onCreated={library.reload} />
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
           <div className="min-w-0">
@@ -105,11 +118,11 @@ export function ShelfPage() {
                   action={<ButtonLink href="/kitoblar">Katalogni ochish</ButtonLink>}
                 />
               ) : (
-                <div className="space-y-9">
+                <div className="space-y-7 sm:space-y-9">
                   {reading.length > 0 && (
                     <section>
-                      <h2 className="mb-4 text-xl font-semibold text-ink sm:text-2xl">{STATUS_LABEL.currently_reading}</h2>
-                      <div className="grid gap-4 md:grid-cols-2">
+                      <h2 className="mb-3 text-lg font-semibold text-ink sm:mb-4 sm:text-2xl">{STATUS_LABEL.currently_reading}</h2>
+                      <div className="grid gap-3 sm:gap-4 md:grid-cols-2">
                         {reading.map((b) => (
                           <ReadingCard key={b.item.id} book={b} onLog={() => setProgressFor(b)} />
                         ))}
@@ -125,10 +138,11 @@ export function ShelfPage() {
             )}
           </div>
 
-          <aside className="space-y-6">
-            {goal.data ? <GoalCard data={goal.data} editable onChanged={goal.reload} /> : <div className="h-72 animate-pulse rounded-card bg-surface shadow-card" aria-hidden />}
-            <CustomShelves shelves={custom} onChanged={library.reload} />
-            <VisibilityCard shelves={shelves.filter((s) => s.shelf.is_default)} onChanged={library.reload} />
+          <aside className="space-y-4 sm:space-y-6">
+            {goal.data ? <GoalCard data={goal.data} editable onChanged={goal.reload} className="hidden lg:block" /> : <div className="hidden h-72 animate-pulse rounded-card bg-surface shadow-card lg:block" aria-hidden />}
+            <div className="hidden sm:block">
+              <CustomShelves shelves={custom} onChanged={library.reload} />
+            </div>
           </aside>
         </div>
       </Container>
@@ -190,9 +204,9 @@ function ShelfProgressModal({ book, onClose, onSaved, onFinished }: { book: Shel
 function ReadingCard({ book, onLog }: { book: ShelfBook; onLog(): void }) {
   const p = book.progress;
   return (
-    <Card padding="sm" className="flex gap-4 sm:p-5">
+    <Card padding="sm" className="flex gap-3.5 p-3.5 sm:gap-4 sm:p-5">
       <Link href={`/kitoblar/${book.work.id}`} className="shrink-0">
-        <BookCover title={book.work.canonical_title} src={book.work.cover_url} size="md" className="h-36 w-24" />
+        <BookCover title={book.work.canonical_title} src={book.work.cover_url} size="md" className="h-[6.5rem] w-[4.5rem] text-xs sm:h-36 sm:w-24 sm:text-sm" />
       </Link>
       <div className="flex min-w-0 flex-1 flex-col">
         {book.club_name && (
@@ -331,29 +345,7 @@ function StatusGrid({ books, status, onChanged, onLog }: { books: ShelfBook[]; s
 }
 
 function CustomShelves({ shelves, onChanged }: { shelves: ShelfWithBooks[]; onChanged(): void }) {
-  const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const trimmed = name.trim();
-  const error = trimmed && isDefaultShelfName(trimmed) ? "Bu nom asosiy javonlarga tegishli." : undefined;
-
-  async function create() {
-    if (!trimmed || error) return;
-    setBusy(true);
-    try {
-      await api.library.shelves.create(trimmed);
-      toast.success("Javon yaratildi");
-      setOpen(false);
-      setName("");
-      onChanged();
-    } catch (e) {
-      toast.error(libraryErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <Card padding="md">
       <div className="mb-4 flex items-center justify-between">
@@ -385,41 +377,28 @@ function CustomShelves({ shelves, onChanged }: { shelves: ShelfWithBooks[]; onCh
           ))}
         </ul>
       )}
-      <Modal open={open} onClose={() => setOpen(false)} size="sm" title="Yangi javon">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            create();
-          }}
-          className="space-y-5"
-        >
-          <Input label="Javon nomi" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} error={error} autoFocus placeholder="Masalan: Qayta o'qiyman" />
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <Button variant="secondary" onClick={() => setOpen(false)}>
-              Bekor qilish
-            </Button>
-            <Button type="submit" loading={busy} disabled={!trimmed || !!error}>
-              Yaratish
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <NewShelfModal open={open} onClose={() => setOpen(false)} onCreated={onChanged} />
     </Card>
   );
 }
 
-/** "Javonni profilimda ko'rsatish": status shelves public vs private. */
-function VisibilityCard({ shelves, onChanged }: { shelves: ShelfWithBooks[]; onChanged(): void }) {
+/** "Yangi javon" form (Javonlarim card and the phone shelf picker). */
+function NewShelfModal({ open, onClose, onCreated }: { open: boolean; onClose(): void; onCreated(): void }) {
   const toast = useToast();
+  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
-  const shown = shelves.length > 0 && shelves.every((s) => s.shelf.visibility !== "private");
+  const trimmed = name.trim();
+  const error = trimmed && isDefaultShelfName(trimmed) ? "Bu nom asosiy javonlarga tegishli." : undefined;
 
-  async function toggle(on: boolean) {
+  async function create() {
+    if (!trimmed || error) return;
     setBusy(true);
     try {
-      await Promise.all(shelves.map((s) => api.library.shelves.setVisibility(s.shelf.id, on ? "public" : "private")));
-      toast.success(on ? "Javoningiz profilingizda ko'rinadi" : "Javoningiz endi faqat sizga ko'rinadi");
-      onChanged();
+      await api.library.shelves.create(trimmed);
+      toast.success("Javon yaratildi");
+      onClose();
+      setName("");
+      onCreated();
     } catch (e) {
       toast.error(libraryErrorMessage(e));
     } finally {
@@ -428,14 +407,95 @@ function VisibilityCard({ shelves, onChanged }: { shelves: ShelfWithBooks[]; onC
   }
 
   return (
-    <Card padding="md">
-      <Toggle
-        checked={shown}
-        disabled={busy || shelves.length === 0}
-        onChange={toggle}
-        label="Javonni profilimda ko'rsatish"
-        description="Klubdoshlaringiz nima o'qiyotganingizni ko'radi"
-      />
-    </Card>
+    <Modal open={open} onClose={onClose} size="sm" title="Yangi javon">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          create();
+        }}
+        className="space-y-5"
+      >
+        <Input label="Javon nomi" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} error={error} autoFocus placeholder="Masalan: Qayta o'qiyman" />
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={onClose}>
+            Bekor qilish
+          </Button>
+          <Button type="submit" loading={busy} disabled={!trimmed || !!error}>
+            Yaratish
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
+}
+
+/**
+ * Phones: one dropdown for the status tabs and the user's own shelves (which open their
+ * page), plus "Yangi javon". Desktop keeps the tab bar and the Javonlarim card.
+ */
+function ShelfPicker<T extends string>({
+  tabs,
+  tab,
+  onTab,
+  shelves,
+  onNewShelf,
+}: {
+  tabs: { value: T; label: string }[];
+  tab: T;
+  onTab(t: T): void;
+  shelves: ShelfWithBooks[];
+  onNewShelf(): void;
+}) {
+  const current = tabs.find((t) => t.value === tab) ?? tabs[0];
+  const items: DropdownItem[] = [
+    ...tabs.map((t): DropdownItem => ({ label: t.label, icon: t.value === tab ? <Check /> : <span className="inline-block size-4" />, onSelect: () => onTab(t.value) })),
+    ...(shelves.length ? [{ type: "separator" as const }] : []),
+    ...shelves.map(({ shelf, books }): DropdownItem => ({ label: `${shelf.name} · ${books.length}`, icon: <Library />, href: `/javon/${shelf.id}` })),
+    { type: "separator" },
+    { label: "Yangi javon", icon: <Plus />, onSelect: onNewShelf },
+  ];
+  return (
+    <DropdownMenu
+      align="start"
+      className="w-full"
+      items={items}
+      trigger={(props) => (
+        <button
+          type="button"
+          {...props}
+          aria-label={`Javonlar: ${current.label}`}
+          className="flex h-12 w-full items-center gap-2 rounded-full bg-surface px-5 text-left text-[0.9375rem] font-semibold text-ink shadow-card"
+        >
+          <span className="min-w-0 flex-1 truncate">{current.label}</span>
+          <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden />
+        </button>
+      )}
+    />
+  );
+}
+
+/**
+ * "Kim ko'ra oladi" for the four status shelves at once, at the top of Javonim (same
+ * control as on a custom shelf). Shows "Har xil" when the shelves differ.
+ */
+function DefaultVisibility({ shelves, onChanged, className }: { shelves: ShelfWithBooks[]; onChanged(): void; className?: string }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const values = new Set(shelves.map((s) => s.shelf.visibility));
+  const value = values.size === 1 ? [...values][0] : "";
+
+  async function change(v: ShelfVisibility) {
+    setBusy(true);
+    try {
+      await Promise.all(shelves.map((s) => api.library.shelves.setVisibility(s.shelf.id, v)));
+      toast.success(`Javoningiz: ${VISIBILITY_LABEL[v].toLowerCase()}`);
+      onChanged();
+    } catch (e) {
+      toast.error(libraryErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <VisibilityPill value={value} onChange={change} busy={busy} disabled={shelves.length === 0} className={className} />;
 }

@@ -1,12 +1,13 @@
 "use client";
 
-import { Newspaper, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Newspaper, Plus } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Container, PageShell } from "@/components/layout";
 import { BookCover, Button, ButtonLink, Card, ClubAvatar, EmptyState, ProgressBar, Segmented } from "@/components/ui";
 import { api, type ClubActivityItem, type CurrentReading, type HomeSummary } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
+import { cn } from "@/lib/cn";
 import { FullPageSpinner } from "@/lib/auth/guards";
 import { useSession } from "@/lib/auth/session";
 import { clubMeta } from "@/lib/clubs/labels";
@@ -49,25 +50,110 @@ function newsLine(s: HomeSummary | undefined): string {
   return `Klublaringizda ${parts.join(" va ")} bor.`;
 }
 
-function CurrentCard({ current }: { current: CurrentReading }) {
-  const days = current.target_date ? Math.max(0, daysUntil(current.target_date)) : null;
+/** One book: cover, title, stage (club) or pages (personal), progress and "Belgilash". */
+function ReadingSlide({ book }: { book: CurrentReading }) {
+  const days = book.target_date ? Math.max(0, daysUntil(book.target_date)) : null;
+  const detail =
+    book.club_id != null
+      ? [book.milestone_label, book.target_page ? `${book.target_page}-betgacha` : null, days != null ? `${days} kun` : null].filter(Boolean).join(" · ")
+      : book.total_pages
+        ? `${book.pages_read ?? 0} / ${book.total_pages} bet`
+        : `${book.progress}%`;
+  const href = book.club_id != null ? paths.clubProgress(book.club_id) : paths.book(book.work_id);
   return (
-    <div className="flex w-full items-center gap-4 rounded-[1.5rem] bg-on-hero-soft p-4 backdrop-blur-sm sm:p-5 lg:max-w-[26rem]">
-      <BookCover title={current.work_title} author={current.author} size="xs" className="h-[4.5rem] w-12" />
+    <div className="flex items-center gap-4 p-4 sm:p-5">
+      <BookCover title={book.work_title} author={book.author} src={book.cover_url} size="xs" className="h-[4.5rem] w-12" />
       <div className="min-w-0 flex-1">
-        <p className="text-[0.6875rem] font-bold tracking-wider text-white/75 uppercase">Hozir o&apos;qiyapsiz</p>
-        <p className="truncate text-base font-semibold">{current.work_title}</p>
-        <p className="truncate text-[0.8125rem] text-white/85">
-          {current.milestone_label} · {current.target_page}-betgacha{days != null && ` ${days} kun`}
+        <p className="truncate text-[0.6875rem] font-bold tracking-wider text-white/75 uppercase">
+          <span className="hidden sm:inline">Hozir o&apos;qiyapsiz · </span>
+          {book.club_name ?? "Shaxsiy o'qish"}
         </p>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/25" role="progressbar" aria-label="O'qish jarayoni" aria-valuenow={current.progress} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full rounded-full bg-white" style={{ width: `${current.progress}%` }} />
+        <p className="truncate text-base font-semibold">{book.work_title}</p>
+        <p className="truncate text-[0.8125rem] text-white/85">{detail}</p>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/25" role="progressbar" aria-label={`${book.work_title}: o'qish jarayoni`} aria-valuenow={book.progress} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-white" style={{ width: `${book.progress}%` }} />
         </div>
       </div>
-      <ButtonLink href={paths.clubProgress(current.club_id)} variant="white" size="sm" className="hidden xs:inline-flex sm:h-11 sm:px-5">
+      <ButtonLink href={href} variant="white" size="sm" className="hidden xs:inline-flex sm:h-11 sm:px-5">
         Belgilash
       </ButtonLink>
     </div>
+  );
+}
+
+/**
+ * "Hozir o'qiyapsiz" on the home hero: one book at a time. Phones swipe (scroll-snap);
+ * dots below show how many there are, with arrows next to them from `sm` up.
+ */
+function ReadingCarousel({ books }: { books: CurrentReading[] }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  // Slide an arrow/dot is scrolling to; scroll events on the way there are ignored.
+  const target = useRef<number | null>(null);
+  const many = books.length > 1;
+
+  function go(i: number) {
+    const el = track.current;
+    if (!el) return;
+    const next = (i + books.length) % books.length;
+    target.current = next;
+    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+    setIndex(next);
+  }
+
+  return (
+    <section aria-roledescription="karusel" aria-label="Hozir o'qiyotgan kitoblaringiz" className="w-full lg:max-w-[26rem]">
+      <div
+        ref={track}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+          if (target.current !== null) {
+            if (i === target.current) target.current = null;
+            return;
+          }
+          if (i !== index) setIndex(i);
+        }}
+        className="flex snap-x snap-mandatory overflow-x-auto rounded-[1.5rem] bg-on-hero-soft backdrop-blur-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {books.map((b, i) => (
+          <div
+            key={`${b.club_id ?? "p"}-${b.work_id}`}
+            role="group"
+            aria-roledescription="slayd"
+            aria-label={`${i + 1} / ${books.length}: ${b.work_title}`}
+            aria-hidden={many && i !== index ? true : undefined}
+            className="w-full shrink-0 snap-center"
+          >
+            <ReadingSlide book={b} />
+          </div>
+        ))}
+      </div>
+      {many && (
+        <div className="mt-2.5 flex items-center justify-center gap-2">
+          <button type="button" onClick={() => go(index - 1)} aria-label="Oldingi kitob" className="hidden size-7 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/15 hover:text-white sm:inline-flex">
+            <ChevronLeft className="size-4" />
+          </button>
+          <div className="flex items-center gap-1.5">
+            {books.map((b, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => go(i)}
+                aria-label={`${i + 1}-kitob: ${b.work_title}`}
+                aria-current={i === index ? "true" : undefined}
+                className="flex size-5 items-center justify-center"
+              >
+                <span className={cn("block h-1.5 rounded-full transition-all", i === index ? "w-4 bg-white" : "w-1.5 bg-white/45")} />
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => go(index + 1)} aria-label="Keyingi kitob" className="hidden size-7 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/15 hover:text-white sm:inline-flex">
+            <ChevronRight className="size-4" />
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -183,7 +269,7 @@ function MemberHome() {
             </h1>
             <p className="mt-3 min-h-[1.5em] text-base text-white/90 sm:text-lg">{newsLine(summary.data)}</p>
           </div>
-          {summary.data?.current && <CurrentCard current={summary.data.current} />}
+          {summary.data && summary.data.reading.length > 0 && <ReadingCarousel books={summary.data.reading} />}
         </Container>
       }
     >

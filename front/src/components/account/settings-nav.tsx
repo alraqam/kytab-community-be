@@ -4,7 +4,9 @@ import { Bell, Database, FileText, KeyRound, Lock, LogOut, ShieldCheck, Triangle
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { SectionSelect } from "@/components/ui";
 import { LogoutModal } from "./logout-modal";
+import { staffLinks } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 
@@ -53,14 +55,25 @@ function NavList({ pathname }: { pathname: string | null }) {
 }
 
 function ActiveNav() {
-  return <NavList pathname={usePathname()} />;
+  const pathname = usePathname();
+  return (
+    <>
+      <div className="lg:hidden">
+        <SectionSelect links={[...SETTINGS_NAV]} active={pathname} label="Sozlamalar bo'limi" />
+      </div>
+      <div className="hidden lg:block">
+        <NavList pathname={pathname} />
+      </div>
+    </>
+  );
 }
 
 /** Settings section menu: a sidebar card on desktop, a scrolling pill row on phones (K-Settings style). */
 export function SettingsNav({ suspended }: { suspended?: boolean }) {
   return (
-    <nav aria-label="Sozlamalar bo'limlari" className="rounded-panel bg-surface p-2 shadow-card lg:sticky lg:top-6">
+    <nav aria-label="Sozlamalar bo'limlari" className="min-w-0 rounded-panel bg-surface p-2 shadow-card lg:sticky lg:top-6">
       {suspended ? <NavList pathname={null} /> : <ActiveNav />}
+      <StaffLinks />
       <LogoutButton />
     </nav>
   );
@@ -83,5 +96,27 @@ function LogoutButton() {
       </button>
       <LogoutModal open={open} onClose={() => setOpen(false)} />
     </>
+  );
+}
+
+/** Staff sections (admin console, moderation queue, librarian queue) for staff accounts. */
+function StaffLinks() {
+  const { user } = useSession();
+  const links = staffLinks(user?.role);
+  if (!links.length) return null;
+  return (
+    <div className="mt-1 border-t border-border pt-2">
+      <p className="px-3.5 pb-1 text-xs font-semibold tracking-wide text-muted uppercase">Xodimlar</p>
+      <ul className="flex flex-wrap gap-1 lg:flex-col">
+        {links.map((l) => (
+          <li key={l.href} className="shrink-0">
+            <Link href={l.href} className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[0.9375rem] font-semibold whitespace-nowrap text-ink transition-colors hover:bg-surface-muted">
+              <ShieldCheck className="size-4.5 shrink-0" aria-hidden />
+              {l.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

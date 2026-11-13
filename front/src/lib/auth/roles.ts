@@ -20,7 +20,7 @@ export function staffLinks(role?: UserRole | null): { href: string; label: strin
   const links: { href: string; label: string }[] = [];
   if (isStaff(role)) {
     links.push({ href: "/admin", label: "Boshqaruv paneli" });
-    links.push({ href: "/moderatsiya", label: "Shikoyatlar navbati" });
+    links.push({ href: "/admin/shikoyatlar", label: "Shikoyatlar navbati" });
   }
   if (isLibrarian(role)) links.push({ href: "/kutubxonachi", label: "Kutubxonachi navbati" });
   return links;

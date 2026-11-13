@@ -108,3 +108,21 @@ export interface InviteLanding {
   progress: { current: number; total: number } | null;
   member_names: string[];
 }
+
+/* ---------- staff tools (phase 9) ---------- */
+
+/**
+ * What a complaint points at, for the moderation queue. GetComplaint only has
+ * object_type/object_id. [pending backend: content excerpt, author and club]
+ */
+export interface ComplaintTarget {
+  /** Short text of the reported content (post/review/comment body, club description, @user). */
+  excerpt: string | null;
+  /** Author of the content, club owner, or the reported user. */
+  user_id: number | null;
+  username: string | null;
+  club_id: number | null;
+  club_name: string | null;
+  /** Page in the app where the content can be opened. */
+  href: string | null;
+}

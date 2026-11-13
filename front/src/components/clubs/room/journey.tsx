@@ -61,18 +61,69 @@ export function Journey() {
   const myStation = finished ? stations.length - 1 : index;
 
   return (
-    <Card padding="lg">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <Card padding="none" className="p-5 sm:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold text-ink sm:text-2xl">Klub sayohati</h2>
-          <p className="mt-1 text-[0.9375rem] text-muted">{journeyNote(index, finished, scheduled, nextDate)}</p>
+          <h2 className="text-lg font-semibold text-ink sm:text-2xl">Klub sayohati</h2>
+          <p className="mt-1 text-[0.8125rem] text-muted sm:text-[0.9375rem]">{journeyNote(index, finished, scheduled, nextDate)}</p>
         </div>
-        <Button onClick={room.openProgress} leftIcon={<Bookmark className="size-4" />}>
-          Qayergacha o&apos;qidim?
-        </Button>
+        {room.isMember && (
+          <Button onClick={room.openProgress} leftIcon={<Bookmark className="size-4" />} className="h-10 px-4 text-sm sm:h-11 sm:px-5 sm:text-[0.9375rem]">
+            Qayergacha o&apos;qidim?
+          </Button>
+        )}
       </div>
 
-      <div className="-mx-5 mt-6 overflow-x-auto px-5 pb-1 [scrollbar-width:thin] sm:-mx-8 sm:px-8">
+      {/* Phones: a vertical list (no sideways scrolling). */}
+      <ol className="mt-5 sm:hidden" aria-label="Bosqichlar">
+        {stations.map((s, i) => {
+          const people = s.others.map((p) => name(p.user_id, p.username));
+          const last = i === stations.length - 1;
+          return (
+            <li key={s.key} className="relative flex gap-3 pb-4 last:pb-0">
+              {!last && (
+                <span aria-hidden className={cn("absolute top-7 bottom-0 left-[0.875rem] w-0", i < myStation ? "border-l-2 border-primary" : "border-l-2 border-dashed border-border-strong")} />
+              )}
+              <span className="relative flex size-7 shrink-0 items-center justify-center">
+                {s.finale ? (
+                  <span className={cn("inline-flex size-7 items-center justify-center rounded-lg", s.mine ? "bg-violet text-on-dark" : "bg-violet-soft text-violet")}>
+                    <Flag className="size-3.5" aria-hidden />
+                  </span>
+                ) : s.done ? (
+                  <span className="inline-flex size-6 items-center justify-center rounded-full bg-primary text-on-dark">
+                    <Check className="size-3.5" strokeWidth={3} aria-hidden />
+                  </span>
+                ) : s.mine ? (
+                  <span className="inline-flex size-7 rounded-full border-[4px] border-primary bg-surface shadow-card" />
+                ) : (
+                  <span className="inline-flex size-6 rounded-full border-2 border-border-strong bg-surface" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1 pt-0.5">
+                <p className={cn("text-[0.9375rem] leading-tight font-semibold", s.mine ? "text-primary" : "text-ink")}>
+                  {s.label}
+                  {s.mine && <span className="sr-only"> (siz shu yerdasiz)</span>}
+                </p>
+                <p className="mt-0.5 text-xs text-muted">{s.meta}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1 pt-0.5 text-xs text-muted">
+                {s.mine ? (
+                  <span className="rounded-full bg-dark px-2.5 py-1 text-[0.6875rem] font-semibold text-on-dark">
+                    Siz{people.length > 0 && ` + ${people.length}`}
+                  </span>
+                ) : people.length > 0 ? (
+                  <>
+                    <AvatarStack names={people} max={2} size="xs" />
+                    {people.length > 2 && <span>+{people.length - 2}</span>}
+                  </>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div tabIndex={0} role="region" aria-label="Bosqichlar" className="-mx-5 mt-6 hidden sm:block overflow-x-auto rounded-xl px-5 focus-visible:ring-4 focus-visible:ring-[var(--c-focus)] focus-visible:outline-none pb-1 [scrollbar-width:thin] sm:-mx-8 sm:px-8">
         <ol className="relative grid min-w-[40rem]" style={{ gridTemplateColumns: `repeat(${stations.length}, minmax(0, 1fr))` }}>
           {stations.map((s, i) => {
             const people = s.others.map((p) => name(p.user_id, p.username));

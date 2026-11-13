@@ -49,12 +49,12 @@ function SettingsGate() {
       <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-5xl">Sozlamalar</h1>
       <p className="mt-2 text-[0.9375rem] text-muted">O&apos;zgarishlar darhol kuchga kiradi. Maxfiylik o&apos;zgarsa, a&apos;zolarga xabar boradi.</p>
       <div className="mt-8 grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start">
-        <nav aria-label="Sozlamalar bo'limlari" className="flex gap-1 overflow-x-auto rounded-card bg-surface p-2 shadow-card [scrollbar-width:none] lg:sticky lg:top-6 lg:flex-col">
+        <nav aria-label="Sozlamalar bo'limlari" className="flex flex-wrap gap-1 rounded-card bg-surface p-2 shadow-card lg:sticky lg:top-6 lg:flex-col lg:flex-nowrap">
           {SECTIONS.map((s) => (
             <a
               key={s.id}
               href={`#${s.id}`}
-              className={cn("shrink-0 rounded-2xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap hover:bg-surface-muted", s.danger ? "text-danger" : "text-ink")}
+              className={cn("shrink-0 rounded-2xl px-3 py-2 text-[0.8125rem] font-semibold whitespace-nowrap hover:bg-surface-muted sm:px-4 sm:py-2.5 sm:text-sm", s.danger ? "text-danger" : "text-ink")}
             >
               {s.label}
             </a>
@@ -135,7 +135,7 @@ function GeneralSection() {
       <div className="flex flex-col gap-6 sm:flex-row">
         <div className="flex shrink-0 flex-col items-center gap-3">
           <ClubAvatar name={c.name} src={c.cover} tone={c.cover_tone ?? undefined} size="lg" />
-          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" id="club-cover" onChange={(e) => upload(e.target.files?.[0])} />
+          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" id="club-cover" tabIndex={-1} aria-label="Klub rasmi" onChange={(e) => upload(e.target.files?.[0])} />
           <Button size="sm" variant="secondary" loading={uploading} leftIcon={<ImageUp className="size-4" />} onClick={() => file.current?.click()}>
             Almashtirish
           </Button>
@@ -409,7 +409,7 @@ function DangerSection() {
       <div className="mt-3 flex flex-col gap-4 rounded-2xl bg-danger-soft p-4 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-danger">Klubni o&apos;chirish</p>
-          <p className="text-sm text-danger/80">Barcha muhokamalar, so&apos;rovnomalar va arxiv o&apos;chadi. {room.club.member_count} a&apos;zoga xabar boradi.</p>
+          <p className="text-sm text-danger">Barcha muhokamalar, so&apos;rovnomalar va arxiv o&apos;chadi. {room.club.member_count} a&apos;zoga xabar boradi.</p>
         </div>
         <Button variant="danger" leftIcon={<Trash2 className="size-4" />} onClick={() => setConfirm("delete")}>
           Klubni o&apos;chirish

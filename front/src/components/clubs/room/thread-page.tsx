@@ -21,7 +21,7 @@ export function ThreadPage({ threadId }: { threadId: number }) {
   const room = useClubRoom();
   return (
     <RoomPage back={{ href: `/davra/${room.clubId}/muhokamalar`, label: "Muhokamalar" }} width="narrow">
-      {room.isMember && <Thread threadId={threadId} />}
+      {room.canView && <Thread threadId={threadId} />}
     </RoomPage>
   );
 }
@@ -89,6 +89,7 @@ function Thread({ threadId }: { threadId: number }) {
     open,
     canModerate: room.isManager,
     locked: t.is_locked,
+    readOnly: !room.isMember,
     roleOf,
     name: (id, username) => name(id, username),
     reload: posts.reload,
@@ -249,6 +250,7 @@ function Thread({ threadId }: { threadId: number }) {
         {posts.data && list.length === 0 && <p className="rounded-card bg-surface-muted px-5 py-6 text-center text-sm text-muted">Hali hech kim yozmagan. Birinchi fikrni siz qoldiring.</p>}
       </div>
 
+      {room.isMember && (
       <Card padding="md" className="mt-8">
         {t.is_locked ? (
           <p className="flex items-center gap-2 text-sm text-muted">
@@ -274,6 +276,7 @@ function Thread({ threadId }: { threadId: number }) {
           />
         )}
       </Card>
+      )}
 
       <ReportModal
         open={reportPost !== null}

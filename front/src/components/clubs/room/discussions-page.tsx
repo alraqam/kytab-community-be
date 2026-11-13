@@ -23,7 +23,7 @@ export function DiscussionsPage() {
   const room = useClubRoom();
   return (
     <RoomPage width="narrow">
-      {room.isMember && <Discussions />}
+      {room.canView && <Discussions />}
     </RoomPage>
   );
 }
@@ -109,7 +109,7 @@ function Discussions() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-5xl">{isArchive ? "Muhokamalar arxivi" : "Muhokamalar"}</h1>
-        {!isArchive && (
+        {!isArchive && room.isMember && (
           <ButtonLink href={newHref} size="lg" leftIcon={<Plus className="size-4" />}>
             Yangi mavzu
           </ButtonLink>
@@ -134,7 +134,7 @@ function Discussions() {
         buttonLabel="Izlash"
       />
 
-      <div role="toolbar" aria-label="Bosqich bo'yicha saralash" className="mt-4 flex max-w-full gap-1 overflow-x-auto rounded-full bg-surface p-1.5 shadow-card [scrollbar-width:none]">
+      <div role="toolbar" aria-label="Bosqich bo'yicha saralash" className="mt-4 flex max-w-full flex-wrap gap-1 rounded-[1.375rem] bg-surface p-1 shadow-card sm:inline-flex sm:flex-nowrap sm:overflow-x-auto sm:rounded-full sm:p-1.5 [scrollbar-width:none]">
         {chips.map((c) => (
           <button
             key={c.value || "all"}
@@ -183,7 +183,7 @@ function Discussions() {
             icon={<MessagesSquare />}
             title={t ? "Hech narsa topilmadi" : "Hali mavzu yo'q"}
             description={t ? "Boshqa so'z bilan qidirib ko'ring." : "Birinchi mavzuni oching — u tanlagan bosqichingizga bog'lanadi."}
-            action={!t && !isArchive && <ButtonLink href={newHref}>Yangi mavzu</ButtonLink>}
+            action={!t && !isArchive && room.isMember && <ButtonLink href={newHref}>Yangi mavzu</ButtonLink>}
           />
         )}
       </div>

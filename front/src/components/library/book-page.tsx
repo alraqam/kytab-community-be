@@ -133,8 +133,8 @@ function BookView({ book, onReload }: { book: BookDetail; onReload(): void }) {
     <>
       <Card padding="none" className="mt-6 p-5 sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:gap-10">
-          <div className="flex justify-center self-start rounded-[1.75rem] bg-surface-muted px-8 py-8 max-sm:self-stretch sm:px-12 sm:py-10">
-            <BookCover title={work.canonical_title} author={work.authors[0]?.name} src={work.cover_url} size="xl" className="w-40 sm:w-52 h-56 sm:h-72" />
+          <div className="flex justify-center self-start rounded-[1.75rem] bg-surface-muted px-6 py-5 max-sm:self-stretch sm:px-12 sm:py-10">
+            <BookCover title={work.canonical_title} author={work.authors[0]?.name} src={work.cover_url} size="xl" className="h-40 w-28 text-base sm:h-72 sm:w-52 sm:text-2xl" />
           </div>
           <div className="min-w-0 flex-1">
             {tags.length > 0 && (
@@ -146,7 +146,7 @@ function BookView({ book, onReload }: { book: BookDetail; onReload(): void }) {
                 ))}
               </div>
             )}
-            <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-5xl">{work.canonical_title}</h1>
+            <h1 className="mt-3 text-[1.75rem] leading-tight font-bold tracking-tight text-ink sm:text-5xl">{work.canonical_title}</h1>
             <p className="mt-2 text-base font-semibold sm:text-lg">
               {work.authors.map((a, i) => (
                 <span key={a.id}>
@@ -189,7 +189,7 @@ function BookView({ book, onReload }: { book: BookDetail; onReload(): void }) {
                 </>
               )}
             </div>
-            {work.description && <p className="mt-4 line-clamp-3 max-w-2xl text-[0.9375rem] leading-relaxed text-text">{work.description}</p>}
+            {work.description && <p className="mt-4 line-clamp-3 max-w-2xl max-sm:hidden text-[0.9375rem] leading-relaxed text-text">{work.description}</p>}
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <StatusMenu

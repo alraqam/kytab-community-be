@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { AnnouncementBanner } from "./announcement-banner";
 import { SiteFooter } from "./footer";
 import { SiteHeader } from "./header";
 import { Hero } from "./hero";
@@ -16,6 +17,7 @@ interface PageShellProps {
 export function PageShell({ hero, heroClassName, children, className }: PageShellProps) {
   return (
     <>
+      <AnnouncementBanner />
       {hero !== undefined ? <Hero className={heroClassName}>{hero}</Hero> : <SiteHeader />}
       <main id="main" className={cn("flex-1", className)}>
         {children}

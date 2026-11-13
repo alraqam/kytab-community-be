@@ -62,6 +62,7 @@ export function StepClub({ draft, set, genres, cover, onCover, showErrors }: Ste
             accept="image/png,image/jpeg,image/webp"
             className="sr-only"
             tabIndex={-1}
+            aria-label="Klub rasmi"
             onChange={(e) => {
               onCover(e.target.files?.[0] ?? null);
               e.target.value = "";

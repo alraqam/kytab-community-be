@@ -30,9 +30,15 @@ export const viewport: Viewport = {
   themeColor: "#f9fafc",
 };
 
+// Applies the saved theme before the first paint (no flash of the regular theme).
+const THEME_SCRIPT = `try{var t=localStorage.getItem("kd.theme");if(t==="dark"||t==="warm")document.documentElement.dataset.theme=t}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="uz" data-theme="regular" className={`${inter.variable} ${cormorant.variable} h-full antialiased`}>
+    <html lang="uz" data-theme="regular" suppressHydrationWarning className={`${inter.variable} ${cormorant.variable} h-full antialiased`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col">
         <a
           href="#main"

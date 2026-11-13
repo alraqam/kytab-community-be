@@ -18,46 +18,77 @@ export function goalHint(target: number, read: number, now = new Date()): string
   return `Yil oxirigacha yana ${left} kitob — ${pace}`;
 }
 
+/**
+ * Goal ring layout shared by the shelf and the profile: on phones a small ring beside
+ * the text (one short row), in the desktop sidebar the large centred ring (K-Shelf).
+ */
+export function GoalRing({ year, target, read, hint, action, className }: { year: number; target: number; read: number; hint: string; action?: React.ReactNode; className?: string }) {
+  const ring = (size: number, stroke: number, big: boolean) => (
+    <ProgressRing value={read} max={target} size={size} stroke={stroke} label={`${target} tadan ${read} kitob o'qildi`}>
+      <span className={big ? "text-4xl leading-none" : "text-xl leading-none"}>{read}</span>
+      <span className={big ? "mt-1 text-sm font-medium text-muted" : "mt-0.5 text-[0.6875rem] font-medium text-muted"}>{target} dan</span>
+    </ProgressRing>
+  );
+  return (
+    <Card padding="none" className={`p-4 sm:p-6 lg:p-8 ${className ?? ""}`}>
+      <div className="flex items-center gap-4 lg:flex-col lg:gap-0 lg:text-center">
+        <div className="shrink-0 lg:hidden">{ring(84, 9, false)}</div>
+        <div className="min-w-0 flex-1 lg:w-full">
+          <h2 className="text-base font-semibold text-ink sm:text-lg lg:text-xl">{year} yil maqsadi</h2>
+          <div className="mt-5 hidden justify-center lg:flex">{ring(148, 13, true)}</div>
+          <p className="mt-1 text-[0.8125rem] text-muted sm:text-sm lg:mt-5">{hint}</p>
+          {action && <div className="mt-2.5 lg:mt-4 lg:flex lg:justify-center">{action}</div>}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 /** Reading goal ring (K-Shelf sidebar). `editable` adds "Maqsadni o'zgartirish". */
 export function GoalCard({ data, editable, onChanged, className }: { data: GoalProgress; editable?: boolean; onChanged?(): void; className?: string }) {
   const [open, setOpen] = useState(false);
   const { goal, year, read_count } = data;
-  return (
-    <Card padding="lg" className={className}>
-      <h2 className="text-center text-lg font-semibold text-ink sm:text-xl">{year} yil maqsadi</h2>
-      {goal ? (
-        <>
-          <div className="mt-5 flex justify-center">
-            <ProgressRing value={read_count} max={goal.target_count} size={148} stroke={13} label={`${goal.target_count} tadan ${read_count} kitob o'qildi`}>
-              <span className="text-4xl leading-none">{read_count}</span>
-              <span className="mt-1 text-sm font-medium text-muted">{goal.target_count} dan</span>
-            </ProgressRing>
-          </div>
-          <p className="mt-5 text-center text-sm text-muted">{goalHint(goal.target_count, read_count)}</p>
-          {editable && (
-            <div className="mt-4 flex justify-center">
+  const modal = editable && <GoalModal open={open} onClose={() => setOpen(false)} data={data} onSaved={() => onChanged?.()} />;
+  if (goal) {
+    return (
+      <>
+        <GoalRing
+          className={className}
+          year={year}
+          target={goal.target_count}
+          read={read_count}
+          hint={goalHint(goal.target_count, read_count)}
+          action={
+            editable && (
               <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
                 Maqsadni o&apos;zgartirish
               </Button>
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="mt-4 text-center">
-          <span className="inline-flex size-14 items-center justify-center rounded-full bg-primary-soft text-primary">
-            <Target className="size-6" aria-hidden />
-          </span>
-          <p className="mt-3 text-sm text-muted">
+            )
+          }
+        />
+        {modal}
+      </>
+    );
+  }
+  return (
+    <Card padding="none" className={`p-4 sm:p-6 lg:p-8 ${className ?? ""}`}>
+      <div className="flex items-center gap-4 lg:flex-col lg:text-center">
+        <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary lg:size-14">
+          <Target className="size-5 lg:size-6" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold text-ink sm:text-lg lg:text-xl">{year} yil maqsadi</h2>
+          <p className="mt-1 text-[0.8125rem] text-muted sm:text-sm">
             {read_count > 0 ? `Bu yil ${read_count} ta kitob o'qidingiz.` : "Bu yil nechta kitob o'qimoqchisiz?"}
           </p>
           {editable && (
-            <Button size="sm" className="mt-4" onClick={() => setOpen(true)}>
+            <Button size="sm" className="mt-2.5 lg:mt-4" onClick={() => setOpen(true)}>
               Maqsad qo&apos;yish
             </Button>
           )}
         </div>
-      )}
-      {editable && <GoalModal open={open} onClose={() => setOpen(false)} data={data} onSaved={() => onChanged?.()} />}
+      </div>
+      {modal}
     </Card>
   );
 }

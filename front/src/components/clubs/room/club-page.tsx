@@ -1,10 +1,10 @@
 "use client";
 
-import { BookPlus, ChevronRight, Lock, LogOut, MoreHorizontal, Plus, Settings2 } from "lucide-react";
+import { BookPlus, ChevronRight, Eye, Flag, Lock, LogOut, MoreHorizontal, Plus, Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Container, PageShell } from "@/components/layout";
-import { Button, ButtonLink, Card, ClubAvatar, DropdownMenu, EmptyState, Modal, Segmented, Tag, useToast } from "@/components/ui";
+import { Button, ButtonLink, buttonClasses, Card, ClubAvatar, DropdownMenu, EmptyState, Modal, Segmented, Tag, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
 import { authErrorMessage } from "@/lib/auth/errors";
@@ -15,7 +15,9 @@ import { JoinButton } from "../join-button";
 import { InviteModal } from "./invite-modal";
 import { Journey } from "./journey";
 import { NotifyMenu } from "./notify-menu";
+import { cn } from "@/lib/cn";
 import { useClubRoom } from "./room-provider";
+import { StaffViewNotice } from "./room-page";
 import { EventCard, PollCard, SectionLinks } from "./side-cards";
 import { ThreadCard } from "./thread-card";
 
@@ -37,7 +39,7 @@ export function ClubPage() {
     <PageShell
       hero={
         <Container className="flex flex-col gap-6 pt-6 pb-12 sm:flex-row sm:items-center sm:gap-8 sm:pt-10 sm:pb-16">
-          <ClubAvatar name={c.name} src={c.cover} size="xl" className="shadow-card sm:size-44 sm:rounded-[2.5rem] sm:text-5xl" />
+          <ClubAvatar name={c.name} src={c.cover} size="xl" className="size-20 rounded-[1.4rem] text-2xl shadow-card sm:size-44 sm:rounded-[2.5rem] sm:text-5xl" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap gap-2">
               <Tag tone="hero" icon={c.club_type !== "public" ? <Lock className="size-3" /> : undefined}>
@@ -46,7 +48,7 @@ export function ClubPage() {
               {lang && <Tag tone="hero">{lang}</Tag>}
               <Tag tone="hero">{c.member_count} a&apos;zo</Tag>
             </div>
-            <h1 className="mt-4 text-4xl font-bold tracking-tight break-words sm:text-6xl">{c.name}</h1>
+            <h1 className="mt-3 text-[2rem] leading-tight font-bold tracking-tight break-words sm:mt-4 sm:text-6xl">{c.name}</h1>
             {(c.description || bookTitle) && (
               <p className="mt-4 max-w-2xl text-base text-white/90 sm:text-lg">
                 {c.description}
@@ -58,16 +60,26 @@ export function ClubPage() {
                 )}
               </p>
             )}
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-5 flex flex-wrap gap-2 sm:mt-6 sm:gap-3">
               {room.isMember ? (
                 <>
                   {canInvite && (
-                    <Button variant="white" size="lg" onClick={() => setInvite(true)}>
+                    <Button variant="white" size="lg" className="h-11 px-4 text-sm sm:h-14 sm:px-7 sm:text-base" onClick={() => setInvite(true)}>
                       Taklif qilish
                     </Button>
                   )}
                   <NotifyMenu clubId={room.clubId} />
                   <MemberMenu />
+                </>
+              ) : room.isStaffViewer ? (
+                <>
+                  <span className={buttonClasses({ variant: "hero", size: "lg", className: "h-11 px-4 text-sm sm:h-14 sm:px-7 sm:text-base gap-2" })} style={{ cursor: "default" }}>
+                    <Eye className="size-5" aria-hidden />
+                    Xodim sifatida ko&apos;rish
+                  </span>
+                  <ButtonLink href={`/admin/shikoyatlar?klub=${room.clubId}`} variant="white" size="lg" className="h-11 px-4 text-sm sm:h-14 sm:px-7 sm:text-base" leftIcon={<Flag className="size-5" />}>
+                    Shikoyatlar
+                  </ButtonLink>
                 </>
               ) : (
                 relation.data && <JoinButton club={c} relation={relation.data} onJoined={room.reload} size="lg" redirectOnJoin={false} tone="hero" />
@@ -77,7 +89,10 @@ export function ClubPage() {
         </Container>
       }
     >
-      <Container className="pt-8 sm:pt-10">{room.isMember ? <MemberView /> : <GuestView />}</Container>
+      <Container className="pt-8 sm:pt-10">
+        {room.isStaffViewer && <StaffViewNotice className="mb-6" />}
+        {room.canView ? <MemberView /> : <GuestView />}
+      </Container>
       <InviteModal open={invite} onClose={() => setInvite(false)} clubId={room.clubId} clubName={c.name} />
     </PageShell>
   );
@@ -127,7 +142,7 @@ function MemberMenu() {
           },
         ]}
         trigger={(props) => (
-          <Button {...props} variant="hero" size="icon" aria-label="Boshqa amallar" className="size-14">
+          <Button {...props} variant="hero" size="icon" aria-label="Boshqa amallar" className="size-11 sm:size-14">
             <MoreHorizontal className="size-5" />
           </Button>
         )}
@@ -203,24 +218,25 @@ function MemberView() {
       )}
 
       <DiscussionsPreview
-        aside={
-          <>
-            {nextEvent && <EventCard event={nextEvent} />}
-            {poll.data && <PollCard poll={poll.data} />}
-            {room.isManager && !nextEvent && events.data && (
-              <ButtonLink href={`/davra/${room.clubId}/uchrashuvlar?yangi=1`} variant="soft" leftIcon={<Plus className="size-4" />}>
-                Uchrashuv belgilash
-              </ButtonLink>
-            )}
-            <SectionLinks />
-          </>
-        }
+        cards={[
+          nextEvent && <EventCard key="event" event={nextEvent} />,
+          poll.data && <PollCard key="poll" poll={poll.data} />,
+          room.isManager && !nextEvent && events.data && (
+            <ButtonLink key="new-event" href={`/davra/${room.clubId}/uchrashuvlar?yangi=1`} variant="soft" leftIcon={<Plus className="size-4" />} className="w-full">
+              Uchrashuv belgilash
+            </ButtonLink>
+          ),
+        ].filter(Boolean)}
       />
     </div>
   );
 }
 
-function DiscussionsPreview({ aside }: { aside: React.ReactNode }) {
+/**
+ * Discussions with the event / poll cards. Phones: the cards come first as a swipeable row
+ * (not stacked full-width), the section links follow the discussions as a small grid.
+ */
+function DiscussionsPreview({ cards }: { cards: React.ReactNode[] }) {
   const room = useClubRoom();
   const [scope, setScope] = useState<Scope>("mine");
   const read = room.read;
@@ -271,7 +287,7 @@ function DiscussionsPreview({ aside }: { aside: React.ReactNode }) {
             <EmptyState
               title="Hali mavzu yo'q"
               description="Birinchi bo'lib fikr bildiring — mavzu bosqichga bog'lanadi va spoylerlardan himoyalanadi."
-              action={<ButtonLink href={`/davra/${room.clubId}/muhokamalar/yangi`}>Yangi mavzu</ButtonLink>}
+              action={room.isMember && <ButtonLink href={`/davra/${room.clubId}/muhokamalar/yangi`}>Yangi mavzu</ButtonLink>}
             />
           )}
         </div>
@@ -280,13 +296,31 @@ function DiscussionsPreview({ aside }: { aside: React.ReactNode }) {
             <ButtonLink href={`/davra/${room.clubId}/muhokamalar`} variant="soft" rightIcon={<ChevronRight className="size-4" />}>
               Barcha muhokamalar
             </ButtonLink>
-            <ButtonLink href={`/davra/${room.clubId}/muhokamalar/yangi`} variant="ghost" leftIcon={<Plus className="size-4" />}>
-              Yangi mavzu
-            </ButtonLink>
+            {room.isMember && (
+              <ButtonLink href={`/davra/${room.clubId}/muhokamalar/yangi`} variant="ghost" leftIcon={<Plus className="size-4" />}>
+                Yangi mavzu
+              </ButtonLink>
+            )}
           </div>
         )}
       </section>
-      <aside className="flex flex-col gap-5 lg:col-start-2 lg:row-start-2">{aside}</aside>
+      <aside aria-label="Uchrashuv va so'rovnoma" className="-order-1 flex min-w-0 flex-col gap-5 lg:order-none lg:col-start-2 lg:row-start-2">
+        {cards.length > 0 && (
+          <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:scroll-px-6 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-col lg:gap-5 lg:overflow-visible lg:px-0 lg:pb-0">
+            {cards.map((card, i) => (
+              <div key={i} className={cn("shrink-0 snap-start lg:w-auto lg:max-w-none", cards.length > 1 ? "w-[82%] max-w-[22rem]" : "w-full")}>
+                {card}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="hidden lg:block">
+          <SectionLinks />
+        </div>
+      </aside>
+      <div className="lg:hidden">
+        <SectionLinks />
+      </div>
     </div>
   );
 }

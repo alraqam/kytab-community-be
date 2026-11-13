@@ -20,3 +20,4 @@ export * from "./alert";
 export * from "./password-input";
 export * from "./code-input";
 export * from "./confirm-modal";
+export * from "./section-select";

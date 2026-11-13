@@ -39,8 +39,10 @@ export function NotifyMenu({ clubId }: { clubId: number }) {
         onSelect: () => choose(l.value),
       }))}
       trigger={(props) => (
-        <button type="button" {...props} className={buttonClasses({ variant: "hero", size: "lg" })}>
-          Xabarlar: {LEVELS.find((l) => l.value === current)?.short}
+        <button type="button" {...props} aria-label={`Xabarlar: ${LEVELS.find((l) => l.value === current)?.short}`} className={buttonClasses({ variant: "hero", size: "lg", className: "h-11 px-4 text-sm sm:h-14 sm:px-7 sm:text-base" })}>
+          <span>
+            Xabarlar<span className="hidden sm:inline">: {LEVELS.find((l) => l.value === current)?.short}</span>
+          </span>
           <ChevronDown className="size-4" aria-hidden />
         </button>
       )}

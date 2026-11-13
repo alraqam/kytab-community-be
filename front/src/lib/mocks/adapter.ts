@@ -29,6 +29,7 @@ import {
 import { mockActivities, mockClubAdmin, mockSessions, mockThreads } from "./club-room";
 import { mockDb, mutate, nextId, type MockInviteRow, type MockState } from "./db";
 import { mockLibraryApi } from "./library";
+import { mockPlatformApi, mockStaffApi, staffHasClubAccess } from "./staff";
 import { mockProfileGate, mockVisibility, socialMocks } from "./social";
 import { applyProfilePatch, mockAccountApi } from "./account";
 import {
@@ -470,6 +471,8 @@ export const mockApi: Api = {
 
   library: mockLibraryApi,
   account: mockAccountApi,
+  staff: mockStaffApi,
+  platform: mockPlatformApi,
 };
 
 /* ---------- helpers ---------- */
@@ -487,7 +490,8 @@ function isManager(clubId: number): boolean {
 function visibleClub(clubId: number): GetClub | null {
   const club = mockDb().clubs.find((c) => c.id === clubId);
   if (!club || club.is_archived) return null;
-  if (club.club_type === "secret" && !isMember(clubId, currentUserId())) return null;
+  // Secret clubs: members, plus admins and the assigned platform moderator (backend can_preview_club).
+  if (club.club_type === "secret" && !isMember(clubId, currentUserId()) && !staffHasClubAccess(clubId, currentUserId())) return null;
   return club;
 }
 

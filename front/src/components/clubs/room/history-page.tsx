@@ -61,8 +61,8 @@ export function HistoryPage() {
 
 function History() {
   const room = useClubRoom();
-  const data = useQuery(() => (room.isMember ? loadHistory(room.clubId) : Promise.resolve(null)), [room.clubId, room.isMember]);
-  if (!room.isMember) return null;
+  const data = useQuery(() => (room.canView ? loadHistory(room.clubId) : Promise.resolve(null)), [room.clubId, room.canView]);
+  if (!room.canView) return null;
 
   const items = data.data?.items ?? [];
   const read = room.read;

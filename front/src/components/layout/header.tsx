@@ -1,17 +1,19 @@
 "use client";
 
-import { Bell, Menu, Moon, X } from "lucide-react";
+import { Bell, BookMarked, Check, Coffee, LogOut, Menu, Moon, Settings, ShieldCheck, Sun, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
-import { Avatar, ButtonLink, useToast } from "@/components/ui";
+import { LogoutModal } from "@/components/account/logout-modal";
+import { Avatar, ButtonLink, DropdownMenu, type DropdownItem } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
+import { ROLE_LABEL, staffLinks } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { useNotificationsChanged } from "@/lib/social/events";
 import { paths } from "@/lib/social/paths";
-import { useTheme } from "@/lib/theme/theme";
+import { THEME_LABEL, useTheme, type ThemeName } from "@/lib/theme/theme";
 import { Container } from "./container";
 import { isActive, MAIN_NAV } from "./nav";
 import { Wordmark } from "./wordmark";
@@ -52,6 +54,8 @@ function ActiveNavLinks({ onHero }: { onHero: boolean }) {
 
 function MobileMenu({ onHero }: { onHero: boolean }) {
   const pathname = usePathname();
+  const { user } = useSession();
+  const staff = staffLinks(user?.role);
   // Remember which page the menu was opened on, so navigating closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pathname;
@@ -94,6 +98,17 @@ function MobileMenu({ onHero }: { onHero: boolean }) {
               </Link>
             );
           })}
+          {staff.length > 0 && (
+            <>
+              <p className="mt-2 border-t border-border px-4 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted uppercase">Xodimlar</p>
+              {staff.map((item) => (
+                <Link key={item.href} href={item.href} className="flex items-center gap-2 rounded-xl px-4 py-3 text-base font-semibold text-ink hover:bg-surface-muted">
+                  <ShieldCheck className="size-4.5" aria-hidden />
+                  {item.label}
+                </Link>
+              ))}
+            </>
+          )}
         </nav>
       )}
     </div>
@@ -128,24 +143,12 @@ function IconButton({ onHero, label, children, href, onClick }: {
 }
 
 function UserArea({ onHero }: { onHero: boolean }) {
-  const { status, user, displayName } = useSession();
-  const { canSwitch } = useTheme();
-  const toast = useToast();
+  const { status, user } = useSession();
   const unread = useQuery(() => (status === "authenticated" ? api.notifications.unreadCount() : Promise.resolve(0)), [status]);
   useNotificationsChanged(unread.reload);
 
-  const themeButton = (
-    <IconButton
-      onHero={onHero}
-      label="Tungi rejim"
-      onClick={() => {
-        // The toggle exists but has no effect until the dark and warm themes are designed.
-        if (!canSwitch) toast.show({ title: "Tungi rejim tez orada", description: "Hozircha faqat kunduzgi rejim mavjud." });
-      }}
-    >
-      <Moon />
-    </IconButton>
-  );
+  const themeButton = <ThemeMenu onHero={onHero} />;
+
 
   if (status === "loading") {
     return (
@@ -183,14 +186,96 @@ function UserArea({ onHero }: { onHero: boolean }) {
           />
         )}
       </IconButton>
-      <Link
-        href={paths.profile({ id: user.id, username: user.username }, true)}
-        aria-label={`Profilim: ${displayName || user.username}`}
-        className="ml-1 rounded-full"
-      >
-        <Avatar name={displayName || user.username} variant={onHero ? "white" : "solid"} size="md" className="size-10 sm:size-11" />
-      </Link>
+      <AccountMenu onHero={onHero} />
     </div>
+  );
+}
+
+/* ---------- theme menu ---------- */
+
+const THEME_ICON: Record<ThemeName, typeof Sun> = { regular: Sun, warm: Coffee, dark: Moon };
+
+/** Kunduzgi / Iliq / Tungi. The button shows a sun in dark mode and a moon otherwise (Round 5). */
+function ThemeMenu({ onHero }: { onHero: boolean }) {
+  const { theme, setTheme } = useTheme();
+  const items: DropdownItem[] = (Object.keys(THEME_LABEL) as ThemeName[]).map((t) => {
+    const Icon = THEME_ICON[t];
+    return {
+      label: THEME_LABEL[t],
+      icon: theme === t ? <Check /> : <Icon />,
+      onSelect: () => setTheme(t),
+    };
+  });
+  return (
+    <DropdownMenu
+      items={items}
+      header={<p className="text-[0.8125rem] font-semibold text-muted">Ko&apos;rinish</p>}
+      trigger={(props) => (
+        <button
+          type="button"
+          {...props}
+          aria-label={`Ko'rinish: ${THEME_LABEL[theme]}`}
+          className={cn(
+            "relative inline-flex size-10 items-center justify-center rounded-full transition-colors [&>svg]:size-[1.35rem]",
+            onHero ? "text-white hover:bg-white/15" : "text-ink hover:bg-surface",
+          )}
+        >
+          {theme === "dark" ? <Sun /> : <Moon />}
+        </button>
+      )}
+    />
+  );
+}
+
+/* ---------- account menu (avatar) ---------- */
+
+/** Avatar button: opens a menu with the profile, shelf, settings, staff tools and sign-out. */
+function AccountMenu({ onHero }: { onHero: boolean }) {
+  const { user, displayName } = useSession();
+  const [logout, setLogout] = useState(false);
+  if (!user) return null;
+  const name = displayName || user.username;
+  const staff = staffLinks(user.role);
+  const items: DropdownItem[] = [
+    { label: "Profilim", icon: <User />, href: paths.profile({ id: user.id, username: user.username }, true) },
+    { label: "Javonim", icon: <BookMarked />, href: "/javon" },
+    { label: "Sozlamalar", icon: <Settings />, href: "/sozlamalar" },
+    ...(staff.length
+      ? [{ type: "separator" as const }, ...staff.map((l): DropdownItem => ({ label: l.label, icon: <ShieldCheck />, href: l.href }))]
+      : []),
+    { type: "separator" },
+    { label: "Chiqish", icon: <LogOut />, onSelect: () => setLogout(true), danger: true },
+  ];
+  return (
+    <>
+      <DropdownMenu
+        className="ml-1"
+        items={items}
+        header={
+          <div className="flex items-center gap-3">
+            <Avatar name={name} size="md" />
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-ink">{name}</p>
+              <p className="truncate text-[0.8125rem] text-muted">
+                @{user.username}
+                {user.role !== "user" && ` · ${ROLE_LABEL[user.role]}`}
+              </p>
+            </div>
+          </div>
+        }
+        trigger={(props) => (
+          <button
+            type="button"
+            {...props}
+            aria-label={`Akkaunt menyusi: ${name}`}
+            className="rounded-full transition-opacity hover:opacity-90 focus-visible:ring-4 focus-visible:ring-[var(--c-focus)] focus-visible:outline-none"
+          >
+            <Avatar name={name} variant={onHero ? "white" : "solid"} size="md" className="size-10 sm:size-11" />
+          </button>
+        )}
+      />
+      <LogoutModal open={logout} onClose={() => setLogout(false)} />
+    </>
   );
 }
 

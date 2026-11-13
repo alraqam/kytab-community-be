@@ -36,7 +36,7 @@ export function EventPage({ eventId }: { eventId: number }) {
   const room = useClubRoom();
   return (
     <RoomPage back={{ href: `/davra/${room.clubId}/uchrashuvlar`, label: "Uchrashuvlar" }} width="default">
-      {room.isMember && <EventView eventId={eventId} />}
+      {room.canView && <EventView eventId={eventId} />}
     </RoomPage>
   );
 }
@@ -163,7 +163,7 @@ function EventView({ eventId }: { eventId: number }) {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
-          {!past && (
+          {!past && room.isMember && (
             <Card padding="md" className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-semibold text-ink">Borasizmi?</h2>

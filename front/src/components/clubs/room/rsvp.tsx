@@ -42,7 +42,7 @@ export function useRsvps(clubId: number, eventId: number) {
 }
 
 /** "Boraman · Balki · Yo'q" pills (the chosen one is dark). */
-export function RsvpButtons({ value, onChange, disabled, className }: { value: RSVPStatus | null; onChange(v: RSVPStatus): void; disabled?: boolean; className?: string }) {
+export function RsvpButtons({ value, onChange, disabled, className, size = "md" }: { value: RSVPStatus | null; onChange(v: RSVPStatus): void; disabled?: boolean; className?: string; size?: "sm" | "md" }) {
   return (
     <div role="radiogroup" aria-label="Borasizmi?" className={cn("flex gap-2", className)}>
       {RSVP_OPTIONS.map((o) => {
@@ -56,7 +56,8 @@ export function RsvpButtons({ value, onChange, disabled, className }: { value: R
             disabled={disabled}
             onClick={() => onChange(o.value)}
             className={cn(
-              "h-10 flex-1 rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-60 sm:flex-none sm:px-5",
+              "flex-1 rounded-full font-semibold transition-colors disabled:opacity-60",
+              size === "sm" ? "h-9 px-3 text-[0.8125rem] sm:h-10 sm:px-4 sm:text-sm" : "h-10 px-4 text-sm sm:flex-none sm:px-5",
               active ? "bg-dark text-on-dark" : "bg-surface text-ink shadow-card hover:bg-surface-muted",
             )}
           >

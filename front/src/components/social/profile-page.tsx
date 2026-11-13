@@ -4,7 +4,7 @@ import { Ban, Check, ChevronRight, ExternalLink, FileUp, Link2, Lock, LogOut, Me
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Container, PageShell } from "@/components/layout";
-import { goalPaceHint } from "@/components/library/goal-card";
+import { GoalRing, goalPaceHint } from "@/components/library/goal-card";
 import { Stars } from "@/components/library/stars";
 import {
   Alert,
@@ -18,7 +18,6 @@ import {
   DropdownMenu,
   EmptyState,
   ProgressBar,
-  ProgressRing,
   Tag,
   useToast,
   type DropdownItem,
@@ -247,12 +246,12 @@ function ProfileHero({
 
   return (
     <Container className="relative pt-6 pb-10 sm:pt-10 sm:pb-14">
-      <div className="flex flex-col gap-6 md:flex-row md:items-center md:gap-10">
-        <span className="inline-flex shrink-0 self-start rounded-full bg-on-hero-soft p-2 md:self-center">
-          <Avatar name={name} src={profile?.avatar} variant="white" size="xl" className="size-24 text-4xl sm:size-36 sm:text-6xl" />
+      <div className="flex flex-col gap-4 sm:gap-6 md:flex-row md:items-center md:gap-10">
+        <span className="inline-flex shrink-0 self-start rounded-full bg-on-hero-soft p-1.5 sm:p-2 md:self-center">
+          <Avatar name={name} src={profile?.avatar} variant="white" size="xl" className="size-16 text-2xl sm:size-36 sm:text-6xl" />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="text-3xl font-bold tracking-tight break-words sm:text-6xl">{name}</h1>
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight break-words sm:text-6xl">{name}</h1>
           <p className="mt-2 text-[0.9375rem] text-on-dark/80 sm:text-base">
             @{handle}
             {since && ` · ${since}-yildan beri`}
@@ -271,13 +270,13 @@ function ProfileHero({
             </ul>
           )}
           {stats && (
-            <div className="mt-5 flex flex-wrap gap-2.5">
+            <div className="mt-4 flex flex-wrap gap-2 sm:mt-5 sm:gap-2.5">
               <FollowLink href={paths.followers(listHandle)} count={stats.followers_count} label="kuzatuvchi" />
               <FollowLink href={paths.following(listHandle)} count={stats.following_count} label="kuzatmoqda" />
               {self && requestCount > 0 && (
                 <Link
                   href="/bildirishnomalar#sorovlar"
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-warning-soft px-4 text-sm font-semibold text-warning shadow-card hover:brightness-95"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-warning-soft px-3 text-[0.8125rem] font-semibold text-warning shadow-card hover:brightness-95 sm:h-10 sm:gap-2 sm:px-4 sm:text-sm"
                 >
                   <UserPlus className="size-4" aria-hidden />
                   {requestCount} ta so&apos;rov
@@ -349,7 +348,7 @@ function FollowLink({ href, count, label }: { href: string; count: number; label
   return (
     <Link
       href={href}
-      className="group inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-sm text-ink shadow-card transition-colors hover:bg-primary-soft"
+      className="group inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3 text-[0.8125rem] text-ink shadow-card transition-colors hover:bg-primary-soft sm:h-10 sm:gap-2 sm:px-4 sm:text-sm"
     >
       <Users className="size-4 text-primary" aria-hidden />
       <b className="font-bold">{count}</b>
@@ -394,16 +393,16 @@ function ProfileBody({ overview, profile, stats, self }: { overview: ProfileOver
         )}
 
         {overview.clubs.length > 0 && (
-          <Card padding="md">
-            <h2 className="mb-4 text-xl font-semibold text-ink sm:text-2xl">Klublari</h2>
-            <ul className="grid gap-3 sm:grid-cols-2">
+          <Card padding="none" className="p-4 sm:p-6">
+            <h2 className="mb-3 text-lg font-semibold text-ink sm:mb-4 sm:text-2xl">Klublari</h2>
+            <ul className="grid grid-cols-2 gap-2 sm:gap-3">
               {overview.clubs.map((c) => (
-                <li key={c.club_id}>
-                  <Link href={paths.club(c.club_id)} className="flex items-center gap-3 rounded-panel bg-surface-muted p-3 hover:bg-surface-sunken">
-                    <ClubAvatar name={c.club_name} size="sm" />
+                <li key={c.club_id} className="min-w-0">
+                  <Link href={paths.club(c.club_id)} className="flex items-center gap-2.5 rounded-panel bg-surface-muted p-2.5 hover:bg-surface-sunken sm:gap-3 sm:p-3">
+                    <ClubAvatar name={c.club_name} size="sm" className="size-9 shrink-0 text-xs sm:size-10 sm:text-sm" />
                     <span className="min-w-0">
-                      <span className="block truncate font-semibold text-ink">{c.club_name}</span>
-                      <span className="text-[0.8125rem] text-muted">{ROLE_LABEL[c.role]}</span>
+                      <span className="block truncate text-[0.875rem] font-semibold text-ink sm:text-base">{c.club_name}</span>
+                      <span className="text-xs text-muted sm:text-[0.8125rem]">{ROLE_LABEL[c.role]}</span>
                     </span>
                   </Link>
                 </li>
@@ -435,22 +434,7 @@ function ProfileBody({ overview, profile, stats, self }: { overview: ProfileOver
 
       <aside className={cn("space-y-6", overview.reading.length > 0 && "lg:pt-12")}>
         {stats?.current_year_goal_target ? (
-          <Card padding="lg" className="text-center">
-            <h2 className="text-lg font-semibold text-ink sm:text-xl">{year} yil maqsadi</h2>
-            <div className="mt-5 flex justify-center">
-              <ProgressRing
-                value={stats.current_year_books_read}
-                max={stats.current_year_goal_target}
-                size={148}
-                stroke={13}
-                label={`${stats.current_year_goal_target} tadan ${stats.current_year_books_read} kitob`}
-              >
-                <span className="text-4xl leading-none">{stats.current_year_books_read}</span>
-                <span className="mt-1 text-sm font-medium text-muted">{stats.current_year_goal_target} dan</span>
-              </ProgressRing>
-            </div>
-            <p className="mt-5 text-sm text-muted">{goalPaceHint(stats.current_year_goal_target, stats.current_year_books_read)}</p>
-          </Card>
+          <GoalRing year={year} target={stats.current_year_goal_target} read={stats.current_year_books_read} hint={goalPaceHint(stats.current_year_goal_target, stats.current_year_books_read)} />
         ) : null}
 
         {genres.length > 0 && (

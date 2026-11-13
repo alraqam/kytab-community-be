@@ -101,23 +101,39 @@ export interface MyClubProgress {
   progress: number | null;
 }
 
-/** "Hozir o'qiyapsiz" card on the home hero. */
+/**
+ * One book in the "Hozir o'qiyapsiz" card on the home hero. Club reads carry the stage
+ * (milestone, its last page and date); personal reads only pages.
+ */
 export interface CurrentReading {
-  club_id: number;
-  club_name: string;
+  /** null = a personal read (not in a club). */
+  club_id: number | null;
+  club_name: string | null;
   work_id: number;
   work_title: string;
+  cover_url?: string | null;
   author: string | null;
-  milestone_label: string;
-  /** Last page of the current milestone. */
-  target_page: number;
+  milestone_label: string | null;
+  /** Last page of the current milestone (club reads). */
+  target_page: number | null;
   target_date: string | null;
+  /** Personal reads: pages read / total. */
+  pages_read?: number | null;
+  total_pages?: number | null;
+  /** 0–100. */
   progress: number;
+  /** Last progress update, for ordering personal reads. */
+  updated_at?: string | null;
 }
 
 /** Home hero + sidebar. [pending backend: unread counts, personal progress] */
 export interface HomeSummary {
-  current: CurrentReading | null;
+  /**
+   * The "O'qiyapman" shelf plus the books the user's clubs are reading, each book once, in
+   * display order: club reads (with the club's stage) by nearest stage date, then the rest by
+   * latest progress. Empty = no card.
+   */
+  reading: CurrentReading[];
   clubs: MyClubProgress[];
   new_posts: number;
   new_polls: number;

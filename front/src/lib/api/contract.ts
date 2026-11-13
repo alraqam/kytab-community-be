@@ -35,6 +35,7 @@ import type {
 import type { ActivitiesApi, ClubAdminApi, SessionsApi, ThreadsApi } from "./contract-club";
 import type { LibraryApi } from "./library-contract";
 import type { AccountApi } from "./contract-account";
+import type { PlatformApi, StaffApi } from "./contract-staff";
 import type {
   ClubActivityItem,
   FeedItemView,
@@ -180,4 +181,8 @@ export interface Api {
   library: LibraryApi;
   /** Phase 8: account settings (see contract-account.ts). */
   account: AccountApi;
+  /** Phase 9: staff tools (see contract-staff.ts). */
+  staff: StaffApi;
+  /** Phase 9: published announcements and evaluated feature flags for everyone. */
+  platform: PlatformApi;
 }
