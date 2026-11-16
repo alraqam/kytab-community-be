@@ -1,4 +1,4 @@
-from sqlalchemy import Column, BigInteger, ForeignKey, UniqueConstraint, String, DateTime, select
+from sqlalchemy import Column, BigInteger, ForeignKey, UniqueConstraint, String, DateTime, Integer, select
 from sqlalchemy.orm import column_property
 
 from src.backend.core.models import Base, IntIdMixin, TimeActionMixin
@@ -31,6 +31,20 @@ class EventRSVP(Base, IntIdMixin, TimeActionMixin):
 
     __table_args__ = (
         UniqueConstraint("event_id", "user_id", name="uq_event_user"),
+    )
+
+class EventReminder(Base, IntIdMixin, TimeActionMixin):
+    """ORM model for a member's personal reminder before a club event starts."""
+
+    __tablename__ = "event_reminders"
+
+    event_id = Column(BigInteger, ForeignKey("events.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    minutes_before = Column(Integer, nullable=False)
+    sent_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("event_id", "user_id", name="uq_event_reminder_user"),
     )
 
 ClubEvent.created_by_username = column_property(

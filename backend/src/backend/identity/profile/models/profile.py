@@ -19,6 +19,13 @@ class Profile(Base, IntIdMixin, TimeActionMixin):
     links = Column(JSONB, nullable=True)
     visibility = Column(String(20), nullable=False, default="public")
 
+User.fullname = column_property(
+    select(Profile.fullname)
+    .where(Profile.user_id == User.id)
+    .correlate_except(Profile)
+    .scalar_subquery()
+)
+
 Profile.username = column_property(
     select(User.username)
     .where(User.id == Profile.user_id)

@@ -16,6 +16,13 @@ export interface UpdateClub {
   club_type?: ClubType | null;
   language?: string | null;
   member_cap?: number | null;
+  /** Gradient 1–8 shown when there is no cover image. */
+  cover_tone?: number | null;
+  /** Replaces all of the club's genres; [] clears them. */
+  genre_ids?: number[] | null;
+  /** "" removes the question. */
+  join_question?: string | null;
+  members_can_invite?: boolean | null;
 }
 
 export interface GetClub {
@@ -24,7 +31,11 @@ export interface GetClub {
   description: string | null;
   club_type: ClubType;
   cover: string | null;
+  /** Gradient 1–8 picked at creation when there is no cover image. */
+  cover_tone?: number | null;
   language: string | null;
+  join_question?: string | null;
+  members_can_invite?: boolean;
   owner_id: number;
   owner_username: string | null;
   genres: GetGenre[];
@@ -47,6 +58,8 @@ export interface GetClubPreview {
   description: string | null;
   club_type: ClubType;
   member_count: number;
+  join_question?: string | null;
+  members_can_invite?: boolean;
   current_books: ClubCurrentBook[];
 }
 
@@ -85,6 +98,8 @@ export interface GetJoinRequest {
   user_id: number;
   username: string | null;
   status: JoinRequestStatus;
+  /** Answer to the club's join question. */
+  answer?: string | null;
   expires_at: ISODateTime;
   created_at: ISODateTime;
   updated_at: ISODateTime;

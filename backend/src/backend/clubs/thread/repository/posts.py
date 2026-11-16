@@ -17,7 +17,7 @@ class PostRepository:
             self,
             thread_id: int,
             author_id: int,
-            title: str,
+            title: str | None,
             body: str,
             is_spoiler: bool,
             parent_post_id: int | None = None,
@@ -27,7 +27,7 @@ class PostRepository:
         Args:
             thread_id: ID of the thread the post belongs to.
             author_id: ID of the user authoring the post.
-            title: Post title.
+            title: Post title, or None for a post without one.
             body: Post body text.
             is_spoiler: Whether the post contains spoiler content.
             parent_post_id: ID of the parent post being replied to, or None for a top-level post.

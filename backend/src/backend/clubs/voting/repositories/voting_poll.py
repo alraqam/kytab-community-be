@@ -18,14 +18,18 @@ class VotingPollRepository:
             self,
             club_id: int,
             created_by_id: int,
+            title: str,
             closes_at: datetime,
+            description: str | None = None,
     ) -> VotingPoll:
         """Creates and persists a new voting poll with active status.
 
         Args:
             club_id: ID of the club.
             created_by_id: ID of the user creating the poll.
+            title: Poll title.
             closes_at: Datetime when the poll closes.
+            description: Optional poll description.
 
         Returns:
             Newly created VotingPoll instance.
@@ -33,6 +37,8 @@ class VotingPollRepository:
         result = VotingPoll(
             club_id=club_id,
             created_by_id=created_by_id,
+            title=title,
+            description=description,
             closes_at=closes_at.replace(tzinfo=None),
             status=VotingStatus.active,
         )

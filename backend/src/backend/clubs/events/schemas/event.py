@@ -65,3 +65,15 @@ class GetEventRSVP(BaseModel):
     username: str | None = None
     response: RSVPStatus
     created_at: datetime
+
+class SetEventReminder(BaseModel):
+    """Request payload for setting the current member's reminder for an event."""
+
+    # Minutes before the start to remind; None turns the reminder off.
+    minutes_before: int | None = Field(default=None, ge=5, le=10080)
+
+class GetEventReminder(BaseModel):
+    """The current member's reminder for an event; minutes_before is None when it is off."""
+
+    event_id: int
+    minutes_before: int | None = None

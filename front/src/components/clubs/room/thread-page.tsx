@@ -100,7 +100,7 @@ function Thread({ threadId }: { threadId: number }) {
     if (!t) return;
     setSending(true);
     try {
-      // [pending backend] posts still need a title; the opening post repeats the thread title, replies send "".
+      // The opening post repeats the thread title; replies have none.
       await api.threads.createPost(t, room.clubId, { title: list.length === 0 ? t.title : "", body: body.trim(), is_spoiler: spoiler });
       setBody("");
       setSpoiler(false);

@@ -8,7 +8,7 @@ import type { ISODateTime } from "./common";
 
 /* ---------- discussions ---------- */
 
-/** Post body limit. [pending backend: the backend column is 512; the agreed limit is 2048] */
+/** Post body limit (backend String(2048)). */
 export const POST_BODY_MAX = 2048;
 /** Thread title limit (backend String(100)). */
 export const THREAD_TITLE_MAX = 100;
@@ -18,6 +18,8 @@ export interface CreateThreadTarget {
   title: string;
   /** null = Umumiy (general, never gated). */
   milestone: { sessionId: number; milestoneId: number } | null;
+  /** "Yakuniy" thread on the last milestone, for members who finished the book. */
+  final?: boolean;
 }
 
 /* ---------- polls ---------- */
@@ -31,9 +33,7 @@ export interface PollDetails {
 
 export interface CreatePoll {
   closes_at: ISODateTime;
-  /** [pending backend] */
   title: string;
-  /** [pending backend] */
   description: string | null;
   /** Books the moderator puts on the ballot right away. */
   work_ids: number[];
@@ -41,7 +41,7 @@ export interface CreatePoll {
 
 export type NominationStatus = "pending" | "approved" | "rejected";
 
-/** A book a member proposed for the poll; approved ones become candidates. [pending backend] */
+/** A book a member proposed for the poll; approved ones become candidates. */
 export interface PollNomination {
   id: number;
   poll_id: number;
@@ -57,7 +57,7 @@ export interface PollNomination {
 
 /* ---------- events ---------- */
 
-/** Personal event reminder. null = off. [pending backend] */
+/** Personal event reminder. null = off. */
 export interface EventReminder {
   event_id: number;
   minutes_before: number | null;
@@ -68,24 +68,22 @@ export type RSVPResults = Partial<Record<"yes" | "no" | "maybe", number>>;
 
 /* ---------- club settings ---------- */
 
-/** Club toggles from K-Settings. [pending backend] */
+/** Club toggles from K-Settings. */
 export interface ClubSettings {
   club_id: number;
   ask_join_question: boolean;
   join_question: string | null;
   members_can_invite: boolean;
-  spoiler_protection: boolean;
-  members_only_discussions: boolean;
 }
 
 export type UpdateClubSettings = Partial<Omit<ClubSettings, "club_id">>;
 
-/** Per-club notification level for the current member ("Xabarlar: haftalik"). [pending backend] */
+/** Per-club notification level for the current member ("Xabarlar: haftalik"), stored as club-scoped notification preferences. */
 export type ClubNotifyLevel = "all" | "weekly" | "important";
 
 /* ---------- membership management ---------- */
 
-/** A pending join request with the applicant's answer. [answer: pending backend] */
+/** A pending join request with the applicant's answer. */
 export interface ClubJoinRequest extends GetJoinRequest {
   answer: string | null;
 }

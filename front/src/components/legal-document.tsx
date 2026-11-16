@@ -2,17 +2,15 @@
 
 import { FileText } from "lucide-react";
 import { Container, PageShell } from "@/components/layout";
-import { ButtonLink, Card, EmptyState } from "@/components/ui";
-import { api, ApiError, type DocumentType } from "@/lib/api";
+import { Card, EmptyState } from "@/components/ui";
+import { api, type DocumentType } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
 import { DOC_LABEL } from "@/lib/auth/consent-gate";
-import { loginUrl } from "@/lib/auth/redirect";
 import { formatDate } from "@/lib/format";
 
 /** Current version of a legal document (Shartlar, Maxfiylik, Qoidalar). */
-export function LegalDocument({ type, path }: { type: DocumentType; path: string }) {
+export function LegalDocument({ type }: { type: DocumentType }) {
   const doc = useQuery(() => api.legal.currentDocuments(type).then((list) => list[0] ?? null), [type]);
-  const needsLogin = doc.error instanceof ApiError && doc.error.status === 401;
 
   return (
     <PageShell>
@@ -32,12 +30,7 @@ export function LegalDocument({ type, path }: { type: DocumentType; path: string
             </Card>
           )}
           {!doc.loading && !doc.data && (
-            <EmptyState
-              icon={<FileText />}
-              title={needsLogin ? "Hujjatni ko'rish uchun kiring" : "Hujjat hali e'lon qilinmagan"}
-              description={needsLogin ? "Hozircha hujjatlar faqat akkauntga kirganlarga ochiq." : "Tez orada shu yerda paydo bo'ladi."}
-              action={needsLogin ? <ButtonLink href={loginUrl(path)}>Kirish</ButtonLink> : undefined}
-            />
+            <EmptyState icon={<FileText />} title="Hujjat hali e'lon qilinmagan" description="Tez orada shu yerda paydo bo'ladi." />
           )}
         </div>
       </Container>

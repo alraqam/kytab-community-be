@@ -75,7 +75,7 @@ class VotingPollManager:
         Args:
             user: Club owner or moderator creating the poll.
             club: Club for which the poll is created.
-            request: CreateVotingPoll payload with closes_at datetime.
+            request: CreateVotingPoll payload with title, optional description, and closes_at datetime.
 
         Returns:
             Newly created VotingPoll instance.
@@ -97,7 +97,9 @@ class VotingPollManager:
         response = await self.poll_repo.create_voting_poll(
             club_id=club.id,
             created_by_id=user.id,
+            title=request.title,
             closes_at=request.closes_at,
+            description=request.description,
         )
 
         await self.session.commit()

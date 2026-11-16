@@ -6,6 +6,7 @@ from src.backend.clubs.clubs.models.club import Club
 from src.backend.clubs.events.exceptions.event import EventNotInClubError
 from src.backend.clubs.events.managers.event import ClubEventManager
 from src.backend.clubs.events.managers.rsvp import EventRSVPManager
+from src.backend.clubs.events.managers.reminder import EventReminderManager
 from src.backend.clubs.events.models.event import ClubEvent, EventRSVP
 from src.backend.core.dependencies import get_db
 
@@ -60,3 +61,17 @@ async def get_event_rsvp_manager(
         Configured EventRSVPManager instance.
     """
     return EventRSVPManager(session)
+
+
+async def get_event_reminder_manager(
+        session: AsyncSession = Depends(get_db)
+) -> EventReminderManager:
+    """Builds an EventReminderManager bound to the request's database session.
+
+    Args:
+        session: Async SQLAlchemy session.
+
+    Returns:
+        Configured EventReminderManager instance.
+    """
+    return EventReminderManager(session)

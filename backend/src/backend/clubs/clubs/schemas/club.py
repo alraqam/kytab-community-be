@@ -38,6 +38,13 @@ class UpdateClub(BaseModel):
     # Raising the cap beyond the platform default is a future premium lever (FR-CLB-23);
     # for now owners/moderators may only lower it, not raise it.
     member_cap: int | None = Field(default=None, ge=1, le=DEFAULT_CLUB_MEMBER_CAP)
+    # Gradient shown when the club has no cover image (1-based index of the front's palette).
+    cover_tone: int | None = Field(default=None, ge=1, le=8)
+    # Replaces all of the club's genres; an empty list clears them.
+    genre_ids: list[int] | None = None
+    # Question shown to people requesting to join; an empty string removes it.
+    join_question: str | None = Field(default=None, max_length=300)
+    members_can_invite: bool | None = None
 
 class AddClubGenre(BaseModel):
     """Request payload for associating a genre with a club."""
@@ -58,7 +65,10 @@ class GetClub(BaseModel):
     description: str | None
     club_type: ClubTypes
     cover: str | None = None
+    cover_tone: int | None = None
     language: str | None = None
+    join_question: str | None = None
+    members_can_invite: bool = True
     owner_id: int
     owner_username: str | None = None
     genres: list[GetGenre] = []
@@ -83,6 +93,8 @@ class GetClubPreview(BaseModel):
     description: str | None
     club_type: ClubTypes
     member_count: int
+    join_question: str | None = None
+    members_can_invite: bool = True
     current_books: list[ClubCurrentBook] = []
 
 class GetAdminClub(GetClub):

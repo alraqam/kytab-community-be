@@ -33,7 +33,8 @@ export interface UserRegister {
 }
 
 export interface ChangeUserPassword {
-  old_password: string;
+  /** Omitted when the user has no password yet (Google/Apple sign-up). */
+  old_password?: string | null;
   new_password: string;
 }
 
@@ -74,6 +75,8 @@ export interface AuthUser {
   is_active: boolean;
   is_verified: boolean;
   is_2fa_enabled: boolean;
+  /** false = signed up with Google/Apple and never set a password. */
+  has_password?: boolean;
   username_changed_at?: ISODateTime | null;
   created_at?: ISODateTime | null;
   updated_at?: ISODateTime | null;
@@ -93,6 +96,7 @@ export interface GetAdminUser {
   id: number;
   email: string;
   username: string;
+  fullname?: string | null;
   role: UserRole;
   is_active: boolean;
   is_verified: boolean;

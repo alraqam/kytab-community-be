@@ -5,9 +5,10 @@ from src.backend.clubs.clubs.dependencies.club import get_club_or_404
 from src.backend.clubs.clubs.models.club import Club
 from src.backend.clubs.voting.exceptions.voting import PollNotInClubError
 from src.backend.clubs.voting.managers.poll_candidate import PollCandidateManager
+from src.backend.clubs.voting.managers.poll_nomination import PollNominationManager
 from src.backend.clubs.voting.managers.vote_poll import VotePollManager
 from src.backend.clubs.voting.managers.voting_poll import VotingPollManager
-from src.backend.clubs.voting.models.voting import VotingPoll, PollCandidate, PollVote
+from src.backend.clubs.voting.models.voting import VotingPoll, PollCandidate, PollVote, PollNomination
 from src.backend.core.dependencies import get_db
 
 
@@ -109,3 +110,37 @@ async def get_vote_or_404(
         PollVoteNotFoundError: When no vote with the given ID exists.
     """
     return await manager.get_poll_vote_by_id(vote_id)
+
+
+async def get_poll_nomination_manager(
+        session: AsyncSession = Depends(get_db)
+) -> PollNominationManager:
+    """FastAPI dependency that provides a PollNominationManager instance.
+
+    Args:
+        session: Async SQLAlchemy session injected by get_db.
+
+    Returns:
+        PollNominationManager bound to the current session.
+    """
+    return PollNominationManager(session)
+
+async def get_poll_nomination_or_404(
+        nomination_id: int,
+        poll: VotingPoll = Depends(get_voting_poll_or_404),
+        manager: PollNominationManager = Depends(get_poll_nomination_manager)
+) -> PollNomination:
+    """FastAPI dependency that fetches one of a poll's nominations by ID or raises if not found.
+
+    Args:
+        nomination_id: Nomination ID from the path parameter.
+        poll: VotingPoll injected by get_voting_poll_or_404.
+        manager: PollNominationManager injected by get_poll_nomination_manager.
+
+    Returns:
+        PollNomination instance.
+
+    Raises:
+        PollNominationNotFoundError: When no nomination of this poll matches the ID.
+    """
+    return await manager.get_nomination_by_id(poll, nomination_id)

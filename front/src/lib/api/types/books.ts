@@ -141,7 +141,7 @@ export interface AuthorPage {
 
 export interface SeriesPage {
   series: GetSeries;
-  /** In reading order. [pending backend: no position field, so the order is the catalog's] */
+  /** In reading order (backend sorts by sequence_number). */
   works: BookListItem[];
 }
 

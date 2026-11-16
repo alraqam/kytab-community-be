@@ -15,6 +15,8 @@ export interface GetThread {
   created_by_username: string | null;
   is_locked: boolean;
   is_pinned: boolean;
+  /** "Yakuniy" thread: bodies open only to members who finished the book. */
+  is_final?: boolean;
   created_at: ISODateTime;
   updated_at: ISODateTime;
 }

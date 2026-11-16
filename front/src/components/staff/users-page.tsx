@@ -45,7 +45,7 @@ export function UsersPage() {
   const [confirm, setConfirm] = useState<{ user: GetAdminUser; kind: "suspend" | "activate" | "delete" } | null>(null);
 
   const needle = q.trim().toLowerCase().replace(/^@/, "");
-  const list = (users.data ?? []).filter((u) => !needle || String(u.id) === needle || u.username.toLowerCase().includes(needle) || u.email.toLowerCase().includes(needle));
+  const list = (users.data ?? []).filter((u) => !needle || String(u.id) === needle || u.username.toLowerCase().includes(needle) || u.email.toLowerCase().includes(needle) || !!u.fullname?.toLowerCase().includes(needle));
 
   async function act(fn: () => Promise<void>, done: string) {
     try {
@@ -101,7 +101,7 @@ export function UsersPage() {
                 const canSuspend = !self && !u.is_deleted && (admin || !staffTarget);
                 return (
                   <li key={u.id} className="flex items-center gap-3.5 px-4 py-3.5 sm:px-5">
-                    <Avatar name={u.username} size="md" />
+                    <Avatar name={u.fullname || u.username} size="md" />
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2">
                         <span className="truncate font-semibold text-ink">@{u.username}</span>
@@ -133,7 +133,7 @@ export function UsersPage() {
                         )}
                       </p>
                       <p className="mt-0.5 truncate text-[0.8125rem] text-muted">
-                        {u.email} · #{u.id}
+                        {u.fullname ? `${u.fullname} · ` : ""}{u.email} · #{u.id}
                         {u.created_at && ` · ${formatDateShort(u.created_at)} dan`}
                       </p>
                     </div>

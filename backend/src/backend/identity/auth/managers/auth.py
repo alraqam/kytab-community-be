@@ -11,13 +11,13 @@ from src.backend.identity.profile.schemas.profile import CreateProfile
 from src.backend.library.shelf.managers.shelf import ShelfManager
 from src.backend.identity.auth.exceptions.auth import InvalidUsernameOrPasswordError, UnverifiedUserError, \
     UsernameAlreadyExists, EmailAlreadyExists, InvalidTokenError, UsernameChangeTooSoonError, \
-    InvalidTwoFactorCodeError, OAuthEmailNotVerifiedError
+    InvalidTwoFactorCodeError, OAuthEmailNotVerifiedError, InactiveUserError
 from src.backend.identity.auth.managers.two_factor import TwoFactorManager
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.auth.repository.session import SessionRepository
 from src.backend.identity.auth.repository.oauth_account import OAuthAccountRepository
 from src.backend.identity.auth.schemas.auth import Token, UserRegister, ChangeUserPassword, ResetPassword, UpdateUser, \
-    ForgotPassword, TwoFactorRequired
+    ForgotPassword, TwoFactorRequired, ResendVerification
 from src.backend.identity.auth.services.email import create_verification_token, create_password_reset_token, \
     decode_password_reset_token, send_verification_email, send_password_reset_email
 from src.backend.identity.auth.services.oauth import OAuthService
@@ -61,7 +61,13 @@ class AuthManager:
 
         Returns:
             Newly issued access/refresh Token pair with the created session's ID.
+
+        Raises:
+            InactiveUserError: When the user has been suspended.
         """
+        if not user.is_active:
+            raise InactiveUserError("Your account has been suspended")
+
         access_token = self.token_service.encode(str(user.id))
         refresh_token = self.token_service.encode(str(user.id), is_refresh=True)
 
@@ -102,6 +108,7 @@ class AuthManager:
         Raises:
             InvalidUsernameOrPasswordError: When the username does not exist or the password is wrong.
             UnverifiedUserError: When the user's email has not been verified.
+            InactiveUserError: When the user has been suspended.
         """
         user = await self.user_repo.get_user_by_username(username)
         if not user:
@@ -112,6 +119,9 @@ class AuthManager:
 
         if not self.password_service.verify(password, user.hashed_password):
             raise InvalidUsernameOrPasswordError("Invalid username or password")
+
+        if not user.is_active:
+            raise InactiveUserError("Your account has been suspended")
 
         if user.is_2fa_enabled:
             pre_auth_token = self.token_service.encode_two_factor_pending(str(user.id))
@@ -223,6 +233,7 @@ class AuthManager:
             username=username,
             email=email,
             hashed_password=hashed_password,
+            has_password=False,
         )
         await self.user_repo.update_verification(user, True)
 
@@ -319,6 +330,7 @@ class AuthManager:
 
         Raises:
             InvalidTokenError: When the token is a refresh token, malformed, or user not found.
+            InactiveUserError: When the user has been suspended.
         """
         payload = self.token_service.decode(token)
         if payload.get("is_refresh", True):
@@ -330,6 +342,9 @@ class AuthManager:
         user = await self.user_repo.get_user_by_id(int(payload.get("sub")))
         if not user:
             raise InvalidTokenError("Invalid Credentials")
+
+        if not user.is_active:
+            raise InactiveUserError("Your account has been suspended")
 
         return user
 
@@ -348,6 +363,7 @@ class AuthManager:
         Raises:
             InvalidTokenError: When the token is not a refresh token, is malformed, or the
                 associated session is missing, revoked, or expired.
+            InactiveUserError: When the user has been suspended.
         """
         payload = self.token_service.decode(token)
         if not payload.get("is_refresh"):
@@ -361,6 +377,12 @@ class AuthManager:
             raise InvalidTokenError("Invalid token")
         if session.expires_at < datetime.now(timezone.utc):
             raise InvalidTokenError("Invalid token")
+
+        user = await self.user_repo.get_user_by_id(session.user_id)
+        if not user:
+            raise InvalidTokenError("Invalid token")
+        if not user.is_active:
+            raise InactiveUserError("Your account has been suspended")
 
         access_token = self.token_service.encode(payload.get("sub"))
         refresh_token = self.token_service.encode(payload.get("sub"), True)
@@ -407,6 +429,8 @@ class AuthManager:
     ) -> None:
         """Changes the user's password after verifying the old one.
 
+        Users without a password yet (Google/Apple sign-ups) set their first one without old_password.
+
         Args:
             user: Authenticated user changing their password.
             request: ChangeUserPassword payload with old_password and new_password.
@@ -414,7 +438,7 @@ class AuthManager:
         Raises:
             InvalidUsernameOrPasswordError: When the old password does not match.
         """
-        if not self.password_service.verify(request.old_password, user.hashed_password):
+        if user.has_password and not self.password_service.verify(request.old_password or "", user.hashed_password):
             raise InvalidUsernameOrPasswordError("Invalid username or password")
         hashed_password = self.password_service.hash(request.new_password)
         await self.user_repo.update_password(
@@ -500,6 +524,26 @@ class AuthManager:
             token = create_password_reset_token(user)
             send_password_reset_email.delay(user.email, token)
         return {"Reset link has been sent"}
+
+    async def resend_verification(
+            self,
+            request: ResendVerification
+    ):
+        """Sends the email-verification link again if the address belongs to an unverified user.
+
+        Args:
+            request: ResendVerification payload containing the account email or username.
+
+        Returns:
+            Confirmation message; the same whether or not the email exists.
+        """
+        user = await self.user_repo.get_user_by_email(request.email)
+        if not user:
+            user = await self.user_repo.get_user_by_username(request.email.lower())
+        if user and not user.is_verified:
+            token = create_verification_token(user.id)
+            send_verification_email.delay(user.email, token)
+        return {"message": "Verification link has been sent"}
 
     async def reset_password(
             self,

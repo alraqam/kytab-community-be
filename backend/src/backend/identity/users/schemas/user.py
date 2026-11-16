@@ -27,6 +27,7 @@ class GetAdminUser(BaseModel):
     id: int
     email: str
     username: str
+    fullname: str | None = None
     role: str
     is_active: bool
     is_verified: bool

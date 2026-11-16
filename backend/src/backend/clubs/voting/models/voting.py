@@ -14,6 +14,8 @@ class VotingPoll(Base, IntIdMixin, TimeActionMixin):
 
     club_id = Column(BigInteger, ForeignKey("clubs.id", ondelete="CASCADE"), nullable=False)
     created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    title = Column(String(100), nullable=True)
+    description = Column(String(300), nullable=True)
     closes_at = Column(DateTime, nullable=False)
     status = Column(String(20), nullable=False, default="active")
 
@@ -42,6 +44,21 @@ class PollVote(Base, IntIdMixin, TimeActionMixin):
         UniqueConstraint("poll_id", "user_id", name="poll_user_id"),
     )
 
+class PollNomination(Base, IntIdMixin, TimeActionMixin):
+    """ORM model for a book a club member proposed for a poll; a moderator approves it into a candidate."""
+
+    __tablename__ = "poll_nominations"
+
+    poll_id = Column(BigInteger, ForeignKey("voting_polls.id", ondelete="CASCADE"), nullable=False)
+    work_id = Column(BigInteger, ForeignKey("works.id", ondelete="CASCADE"), nullable=False)
+    nominated_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    status = Column(String(20), nullable=False, default="pending")
+    candidate_id = Column(BigInteger, ForeignKey("poll_candidates.id", ondelete="SET NULL"), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("poll_id", "work_id", name="poll_nomination_work_id"),
+    )
+
 VotingPoll.club_name = column_property(
     select(Club.name).where(Club.id == VotingPoll.club_id).correlate_except(Club).scalar_subquery()
 )
@@ -55,4 +72,11 @@ PollCandidate.work_title = column_property(
 
 PollVote.username = column_property(
     select(User.username).where(User.id == PollVote.user_id).correlate_except(User).scalar_subquery()
+)
+
+PollNomination.work_title = column_property(
+    select(Work.canonical_title).where(Work.id == PollNomination.work_id).correlate_except(Work).scalar_subquery()
+)
+PollNomination.nominated_by_username = column_property(
+    select(User.username).where(User.id == PollNomination.nominated_by_id).correlate_except(User).scalar_subquery()
 )

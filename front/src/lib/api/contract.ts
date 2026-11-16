@@ -67,10 +67,12 @@ export interface Api {
     verifyEmail(token: string): Promise<void>;
     /** Always succeeds (the backend does not reveal whether the email exists). */
     forgotPassword(email: string): Promise<void>;
+    /** Sends the verification link again. Always succeeds, like forgotPassword. */
+    resendVerification(email: string): Promise<void>;
     resetPassword(body: ResetPassword): Promise<void>;
   };
   legal: {
-    /** Current versions of the legal documents (auth required by the backend). */
+    /** Current versions of the legal documents (open to guests). */
     currentDocuments(type?: DocumentType): Promise<GetLegalDocument[]>;
     myConsents(): Promise<GetConsent[]>;
     consent(documentId: number): Promise<GetConsent>;
@@ -167,7 +169,6 @@ export interface Api {
     follow(userId: number): Promise<FollowState>;
     /** Withdraws a request that is still waiting. [pending backend] */
     cancelRequest(userId: number): Promise<void>;
-    /** [pending backend: GetFollow has no id, so DELETE /follow/ cannot be called] */
     unfollow(userId: number): Promise<void>;
     /** Requests to follow the signed-in user, newest first. [pending backend] */
     requests(): Promise<FollowRequest[]>;

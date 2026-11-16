@@ -86,8 +86,14 @@ class ClubManager:
             name=request.name,
             description=request.description,
             club_type=request.club_type,
+            cover_tone=request.cover_tone,
+            language=request.language,
             member_cap=request.member_cap,
+            join_question=request.join_question,
+            members_can_invite=request.members_can_invite,
         )
+        if request.genre_ids is not None:
+            await self.club_repo.set_genres(club, request.genre_ids)
         await self.session.commit()
 
     async def update_cover(
@@ -313,6 +319,8 @@ class ClubManager:
             description=club.description,
             club_type=club.club_type,
             member_count=len(club.members),
+            join_question=club.join_question,
+            members_can_invite=club.members_can_invite,
             current_books=[
                 ClubCurrentBook(
                     session_id=reading_session.id,

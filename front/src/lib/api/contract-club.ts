@@ -72,7 +72,7 @@ export interface SessionsApi {
 
 export interface ThreadsApi {
   general(clubId: number): Promise<GetThread[]>;
-  /** Threads of one milestone. Unreached milestones: the backend answers 403; mocks list titles. */
+  /** Threads of one milestone; titles are listed for unreached milestones too (bodies stay gated). */
   forMilestone(clubId: number, sessionId: number, milestoneId: number): Promise<GetThread[]>;
   /** One thread by id (general or any milestone of the given session). */
   get(clubId: number, threadId: number, sessionId?: number | null): Promise<GetThread>;
@@ -103,14 +103,11 @@ export interface ActivitiesApi {
   rsvps(clubId: number, eventId: number): Promise<GetEventRSVP[]>;
   rsvpResults(clubId: number, eventId: number): Promise<RSVPResults>;
   rsvp(clubId: number, eventId: number, status: RSVPStatus): Promise<GetEventRSVP>;
-  /** [pending backend] */
   reminder(clubId: number, eventId: number): Promise<EventReminder>;
-  /** [pending backend] */
   setReminder(clubId: number, eventId: number, minutesBefore: number | null): Promise<EventReminder>;
 
   activePoll(clubId: number): Promise<GetVotingPoll | null>;
   polls(clubId: number): Promise<GetVotingPoll[]>;
-  /** [pending backend] title and description of a poll. */
   pollDetails(clubId: number, pollId: number): Promise<PollDetails>;
   createPoll(clubId: number, body: CreatePoll): Promise<GetVotingPoll>;
   closePoll(clubId: number, pollId: number): Promise<void>;
@@ -120,7 +117,6 @@ export interface ActivitiesApi {
   votes(clubId: number, pollId: number): Promise<GetPollVote[]>;
   vote(clubId: number, pollId: number, candidateId: number): Promise<GetPollVote>;
   pollResults(clubId: number, pollId: number): Promise<GetPollResult[]>;
-  /** [pending backend] members propose books; a moderator approves them. */
   nominations(clubId: number, pollId: number): Promise<PollNomination[]>;
   nominate(clubId: number, pollId: number, workId: number): Promise<PollNomination>;
   reviewNomination(clubId: number, pollId: number, nominationId: number, approve: boolean): Promise<PollNomination>;
@@ -139,13 +135,9 @@ export interface ClubAdminApi {
   blocked(clubId: number): Promise<GetBlockedMember[]>;
   block(clubId: number, userId: number): Promise<GetBlockedMember>;
   unblock(clubId: number, blockId: number): Promise<void>;
-  /** [pending backend] */
   settings(clubId: number): Promise<ClubSettings>;
-  /** [pending backend] */
   updateSettings(clubId: number, body: UpdateClubSettings): Promise<ClubSettings>;
-  /** [pending backend] */
   notifyLevel(clubId: number): Promise<ClubNotifyLevel>;
-  /** [pending backend] */
   setNotifyLevel(clubId: number, level: ClubNotifyLevel): Promise<void>;
   complaints(clubId: number): Promise<GetClubComplaint[]>;
   escalate(clubId: number, complaintId: number): Promise<void>;

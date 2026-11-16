@@ -41,8 +41,6 @@ export interface ClubCard extends GetClub {
   /** Language codes ("uz", "ru", "en") behind the free-text `language`. */
   language_codes: string[];
   active_this_week: boolean;
-  /** Gradient 1–8 picked at creation when there is no cover image. */
-  cover_tone: number | null;
 }
 
 export interface FacetCount {
@@ -65,7 +63,7 @@ export interface ClubDiscoveryResult {
 
 /* ---------- joining ---------- */
 
-/** Extra club settings: join question (pending backend). */
+/** Extra club settings: join question. */
 export interface ClubJoinSettings {
   club_id: number;
   join_question: string | null;

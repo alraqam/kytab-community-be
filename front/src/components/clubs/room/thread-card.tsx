@@ -72,6 +72,11 @@ export function ThreadCard({ summary, clubId, variant = "row" }: ThreadCardProps
           {thread.is_locked && <Lock className="size-3.5" aria-label="Yopilgan" />}
           {open && <span className="font-semibold text-ink">{author}</span>}
           <StageTag summary={summary} />
+          {thread.is_final && (
+            <Tag size="xs" tone="violet">
+              Yakuniy
+            </Tag>
+          )}
           {when && <span>{when}</span>}
           {variant === "card" && !open && <span>{replies} javob</span>}
         </div>

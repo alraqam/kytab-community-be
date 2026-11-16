@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 from src.backend.core.dependencies import get_db
+from src.backend.core.exceptions import Unauthorized, Forbidden
 from src.backend.identity.auth.managers.auth import AuthManager
 from src.backend.identity.auth.managers.session import SessionManager
 from src.backend.identity.auth.managers.two_factor import TwoFactorManager
@@ -11,6 +12,11 @@ from src.backend.identity.auth.models.auth import User, Session
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="api/v1/auth/login"
+)
+
+optional_oauth2_scheme = OAuth2PasswordBearer(
+    tokenUrl="api/v1/auth/login",
+    auto_error=False
 )
 
 async def get_current_user(
@@ -32,6 +38,27 @@ async def get_current_user(
     manager = AuthManager(session)
     user = await manager.get_me(token)
     return user
+
+
+async def get_current_user_or_none(
+        token: str | None = Depends(optional_oauth2_scheme),
+        session: AsyncSession = Depends(get_db)
+) -> User | None:
+    """FastAPI dependency that resolves the user for endpoints open to guests.
+
+    Args:
+        token: JWT access token, or None when the request has no Bearer token.
+        session: Async SQLAlchemy session injected by get_db.
+
+    Returns:
+        Authenticated User instance, or None for a guest, an invalid token, or a suspended user.
+    """
+    if not token:
+        return None
+    try:
+        return await AuthManager(session).get_me(token)
+    except (Unauthorized, Forbidden):
+        return None
 
 
 async def get_auth_manager(

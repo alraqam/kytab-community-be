@@ -44,6 +44,10 @@ celery_app.conf.beat_schedule = {
         "task": "src.backend.tasks.event_reminders.send_event_reminders",
         "schedule": crontab(hour=9, minute=0),
     },
+    "send-personal-event-reminders": {
+        "task": "src.backend.tasks.event_reminders.send_personal_event_reminders",
+        "schedule": 60.0,
+    },
     "send-daily-digests": {
         "task": "src.backend.tasks.digests.send_daily_digests",
         "schedule": crontab(hour=8, minute=0),

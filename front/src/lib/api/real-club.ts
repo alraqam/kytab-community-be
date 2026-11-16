@@ -2,13 +2,19 @@
  * HTTP adapter for the club room (phases 3–5). Endpoints the backend lacks
  * are delegated to the mock adapter and marked [pending backend].
  */
-import { mockActivities, mockClubAdmin } from "@/lib/mocks/club-room";
 import { realLibraryApi } from "./library-real";
 import type { ActivitiesApi, ClubAdminApi, SessionsApi, ThreadsApi } from "./contract-club";
 import { ApiError, request } from "./http";
 import type {
   ClubJoinRequest,
   ClubModerationSummary,
+  ClubNotifyLevel,
+  ClubSettings,
+  EventReminder,
+  GetClubPreview,
+  GetNotificationPreference,
+  NotificationCategory,
+  PollNomination,
   GetBlockedMember,
   GetClubComplaint,
   GetClubEvent,
@@ -109,36 +115,13 @@ export const realSessions: SessionsApi = {
 
 export const realThreads: ThreadsApi = {
   general: (clubId) => request<GetThread[]>(`/clubs/${clubId}/thread/`),
-  async forMilestone(clubId, sessionId, milestoneId) {
-    try {
-      return await request<GetThread[]>(`${milestoneBase(clubId, sessionId, milestoneId)}/thread/`);
-    } catch (e) {
-      // [pending backend] unreached milestones answer 403 instead of listing titles.
-      if (e instanceof ApiError && e.status === 403) return [];
-      throw e;
-    }
-  },
-  async get(clubId, threadId, sessionId) {
-    const general = await request<GetThread[]>(`/clubs/${clubId}/thread/`);
-    const found = general.find((t) => t.id === threadId);
-    if (found) return found;
-    // No "thread by id" route without its milestone: try each milestone's reveal route,
-    // the given (active) session first, then past sessions (archive links).
-    const all = await realSessions.list(clubId);
-    const order = [...new Set([sessionId, ...all.map((s) => s.id)].filter((x): x is number => x != null))];
-    for (const session of order) {
-      for (const m of await realSessions.milestones(clubId, session)) {
-        const t = await orNull(request<GetThread>(`${milestoneBase(clubId, session, m.id)}/thread/${threadId}/reveal`));
-        if (t) return t;
-      }
-    }
-    throw new ApiError(404, "Thread not found");
-  },
-  create(clubId, { title, milestone }) {
+  forMilestone: (clubId, sessionId, milestoneId) => request<GetThread[]>(`${milestoneBase(clubId, sessionId, milestoneId)}/thread/`),
+  get: (clubId, threadId) => request<GetThread>(`/clubs/${clubId}/thread/${threadId}`),
+  create(clubId, { title, milestone, final }) {
     const path = milestone
       ? `${milestoneBase(clubId, milestone.sessionId, milestone.milestoneId)}/thread/`
       : `/clubs/${clubId}/thread/`;
-    return request<GetThread>(path, { method: "POST", body: { title } });
+    return request<GetThread>(path, { method: "POST", body: { title, is_final: !!milestone && !!final } });
   },
   rename: (thread, clubId, title) => request(threadBase(thread, clubId), { method: "PUT", body: { title } }),
   setLocked: (thread, clubId, locked) => request(`${threadBase(thread, clubId)}/${locked ? "lock" : "unlock"}`, { method: "PUT" }),
@@ -180,17 +163,18 @@ export const realActivities: ActivitiesApi = {
   rsvps: (clubId, eventId) => request<GetEventRSVP[]>(`${events(clubId)}/${eventId}/rsvp/`),
   rsvpResults: (clubId, eventId) => request<RSVPResults>(`${events(clubId)}/${eventId}/rsvp/results`),
   rsvp: (clubId, eventId, status) => request<GetEventRSVP>(`${events(clubId)}/${eventId}/rsvp/`, { method: "POST", body: { status } }),
-  // [pending backend] personal event reminders.
-  reminder: (clubId, eventId) => mockActivities.reminder(clubId, eventId),
-  setReminder: (clubId, eventId, minutes) => mockActivities.setReminder(clubId, eventId, minutes),
+  reminder: (clubId, eventId) => request<EventReminder>(`${events(clubId)}/${eventId}/reminder/`),
+  setReminder: (clubId, eventId, minutes) =>
+    request<EventReminder>(`${events(clubId)}/${eventId}/reminder/`, { method: "PUT", body: { minutes_before: minutes } }),
 
   activePoll: (clubId) => orNull(request<GetVotingPoll>(`${polls(clubId)}/active`)),
   polls: (clubId) => request<GetVotingPoll[]>(`${polls(clubId)}/`),
-  // [pending backend] polls have no title or description yet.
-  pollDetails: async (_clubId, pollId) => ({ poll_id: pollId, title: "Keyingi kitob", description: null }),
-  async createPoll(clubId, { closes_at, work_ids }) {
-    // [pending backend] title and description are not stored yet.
-    const poll = await request<GetVotingPoll>(`${polls(clubId)}/`, { method: "POST", body: { closes_at } });
+  async pollDetails(clubId, pollId) {
+    const poll = (await request<GetVotingPoll[]>(`${polls(clubId)}/`)).find((p) => p.id === pollId);
+    return { poll_id: pollId, title: poll?.title ?? "Keyingi kitob", description: poll?.description ?? null };
+  },
+  async createPoll(clubId, { closes_at, title, description, work_ids }) {
+    const poll = await request<GetVotingPoll>(`${polls(clubId)}/`, { method: "POST", body: { closes_at, title, description } });
     for (const workId of work_ids) {
       await request(`${polls(clubId)}/${poll.id}/candidate/`, { method: "POST", body: { work_id: workId } });
     }
@@ -205,28 +189,11 @@ export const realActivities: ActivitiesApi = {
   vote: (clubId, pollId, candidateId) =>
     request<GetPollVote>(`${polls(clubId)}/${pollId}/vote/`, { method: "POST", body: { candidate_id: candidateId } }),
   pollResults: (clubId, pollId) => request<GetPollResult[]>(`${polls(clubId)}/${pollId}/results`),
-  // [pending backend] nominations with moderator approval. Until then the
-  // real candidates are shown as approved and members cannot nominate.
-  async nominations(clubId, pollId) {
-    const list = await request<GetPollCandidate[]>(`${polls(clubId)}/${pollId}/candidate/`);
-    return list.map((c) => ({
-      id: c.id,
-      poll_id: c.poll_id,
-      work_id: c.work_id,
-      work_title: c.work_title,
-      nominated_by_id: 0,
-      nominated_by_username: null,
-      status: "approved" as const,
-      candidate_id: c.id,
-      created_at: "",
-    }));
-  },
-  async nominate(clubId, pollId, workId) {
-    // Managers can add candidates directly; members wait for the backend.
-    const c = await request<GetPollCandidate>(`${polls(clubId)}/${pollId}/candidate/`, { method: "POST", body: { work_id: workId } });
-    return { id: c.id, poll_id: pollId, work_id: workId, work_title: c.work_title, nominated_by_id: 0, nominated_by_username: null, status: "approved", candidate_id: c.id, created_at: "" };
-  },
-  reviewNomination: () => Promise.reject(new ApiError(501, "Nomination review is not available yet")),
+  nominations: (clubId, pollId) => request<PollNomination[]>(`${polls(clubId)}/${pollId}/nomination/`),
+  nominate: (clubId, pollId, workId) =>
+    request<PollNomination>(`${polls(clubId)}/${pollId}/nomination/`, { method: "POST", body: { work_id: workId } }),
+  reviewNomination: (clubId, pollId, nominationId, approve) =>
+    request<PollNomination>(`${polls(clubId)}/${pollId}/nomination/${nominationId}/${approve ? "approve" : "reject"}`, { method: "PUT" }),
 };
 
 /* ---------- club admin ---------- */
@@ -242,19 +209,44 @@ export const realClubAdmin: ClubAdminApi = {
   archive: (clubId) => request(`/clubs/${clubId}`, { method: "DELETE" }),
   async joinRequests(clubId) {
     const list = await request<GetJoinRequest[]>("/join-request/", { query: { club_id: clubId } });
-    // [pending backend] the join-question answer is not stored yet.
-    return list.map<ClubJoinRequest>((r) => ({ ...r, answer: null }));
+    return list.map<ClubJoinRequest>((r) => ({ ...r, answer: r.answer ?? null }));
   },
   reviewJoinRequest: (requestId, accept) => request(`/join-request/${requestId}/${accept ? "accept" : "reject"}`, { method: "PUT" }),
   blocked: (clubId) => request<GetBlockedMember[]>(`/clubs/${clubId}/block/`),
   block: (clubId, userId) => request<GetBlockedMember>(`/clubs/${clubId}/block/`, { method: "POST", body: { user_id: userId } }),
-  // The backend reads the block id from a query parameter named `join_request_id`.
-  unblock: (clubId, blockId) => request(`/clubs/${clubId}/block/`, { method: "DELETE", query: { join_request_id: blockId } }),
-  // [pending backend] club settings toggles and the per-member notification level.
-  settings: (clubId) => mockClubAdmin.settings(clubId),
-  updateSettings: (clubId, body) => mockClubAdmin.updateSettings(clubId, body),
-  notifyLevel: (clubId) => mockClubAdmin.notifyLevel(clubId),
-  setNotifyLevel: (clubId, level) => mockClubAdmin.setNotifyLevel(clubId, level),
+  unblock: (clubId, blockId) => request(`/clubs/${clubId}/block/`, { method: "DELETE", query: { block_id: blockId } }),
+  async settings(clubId) {
+    const preview = await request<GetClubPreview>(`/clubs/${clubId}/preview`);
+    return toSettings(clubId, preview.join_question ?? null, preview.members_can_invite ?? true);
+  },
+  async updateSettings(clubId, body) {
+    // The backend has no "ask" flag: a stored question means it is asked; "" removes it.
+    const join_question = body.ask_join_question === false ? "" : body.join_question?.trim() ? body.join_question.trim() : undefined;
+    if (join_question !== undefined || body.members_can_invite !== undefined) {
+      await request(`/clubs/${clubId}`, { method: "PUT", body: { join_question, members_can_invite: body.members_can_invite } });
+    }
+    const next = await realClubAdmin.settings(clubId);
+    // Toggled on but no question saved yet: keep the toggle on so the owner can type one.
+    return body.ask_join_question && !next.join_question ? { ...next, ask_join_question: true } : next;
+  },
+  async notifyLevel(clubId) {
+    const own = (await request<GetNotificationPreference[]>("/notifications/preferences/")).filter((p) => p.club_id === clubId);
+    if (own.some((p) => p.digest_frequency === "weekly")) return "weekly";
+    if (own.some((p) => !p.in_app_enabled)) return "important";
+    return "all";
+  },
+  async setNotifyLevel(clubId, level) {
+    const prefs = await request<GetNotificationPreference[]>("/notifications/preferences/");
+    await Promise.all(
+      CLUB_NOTIFY_CATEGORIES.map((category) => {
+        const body = clubLevelPreference(level, category, prefs.find((p) => p.club_id === null && p.category === category));
+        const existing = prefs.find((p) => p.club_id === clubId && p.category === category);
+        return existing
+          ? request(`/notifications/preferences/${existing.id}`, { method: "PUT", body })
+          : request("/notifications/preferences/", { method: "POST", body: { ...body, category, club_id: clubId } });
+      }),
+    );
+  },
   complaints: (clubId) => request<GetClubComplaint[]>(`/clubs/${clubId}/complaint/`),
   escalate: (clubId, complaintId) => request(`/clubs/${clubId}/complaint/${complaintId}/escalate`, { method: "PUT" }),
   report: (body) => request<GetClubComplaint>("/complaint/", { method: "POST", body }),
@@ -274,3 +266,32 @@ export const realClubAdmin: ClubAdminApi = {
     return [...new Set(userIds)].map((id) => profileCache.get(id)!);
   },
 };
+
+function toSettings(clubId: number, joinQuestion: string | null, membersCanInvite: boolean): ClubSettings {
+  return { club_id: clubId, ask_join_question: !!joinQuestion, join_question: joinQuestion, members_can_invite: membersCanInvite };
+}
+
+/* ---------- per-club notification level ---------- */
+
+/** Categories a club sends; the level is stored as one club-scoped preference per category. */
+const CLUB_NOTIFY_CATEGORIES: NotificationCategory[] = [
+  "mention",
+  "event_reminder",
+  "poll_opening",
+  "poll_closing",
+  "milestone_date_reached",
+  "discussion_prompt",
+  "general",
+];
+/** "Faqat muhimlari": meetings and polls. */
+const IMPORTANT_CATEGORIES: NotificationCategory[] = ["event_reminder", "poll_opening", "poll_closing"];
+
+function clubLevelPreference(level: ClubNotifyLevel, category: NotificationCategory, global?: GetNotificationPreference) {
+  // Channels follow the user's general settings; the level only narrows them for this club.
+  const base = { in_app_enabled: global?.in_app_enabled ?? true, email_enabled: global?.email_enabled ?? false, push_enabled: global?.push_enabled ?? false };
+  if (level === "weekly") return { in_app_enabled: base.in_app_enabled, email_enabled: true, push_enabled: false, digest_frequency: "weekly" as const };
+  if (level === "important" && !IMPORTANT_CATEGORIES.includes(category)) {
+    return { in_app_enabled: false, email_enabled: false, push_enabled: false, digest_frequency: "none" as const };
+  }
+  return { ...base, digest_frequency: "none" as const };
+}

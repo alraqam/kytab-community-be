@@ -50,6 +50,29 @@ def is_owner_or_moderator(club: Club, user_id: int) -> bool:
         raise IsNotClubOwnerError("Only club owner or moderator can access")
     return True
 
+def can_invite(club: Club, user_id: int) -> bool:
+    """Checks that the user may invite people to the club.
+
+    Owners and moderators always may; regular members only when the club allows it
+    (`club.members_can_invite`).
+
+    Args:
+        club: Club instance with members relationship loaded.
+        user_id: ID of the user to verify.
+
+    Returns:
+        True if the user may invite.
+
+    Raises:
+        IsNotClubOwnerError: When the user may not invite to this club.
+    """
+    role = get_user_role_in_club(club, user_id)
+    if role in (MemberRole.club_owner, MemberRole.club_moderator):
+        return True
+    if role == MemberRole.member and club.members_can_invite:
+        return True
+    raise IsNotClubOwnerError("Only club owner or moderator can invite to this club")
+
 def is_club_owner(club: Club, user: User) -> bool:
     """Checks that the user is the club's owner.
 

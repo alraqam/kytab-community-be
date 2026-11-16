@@ -38,3 +38,12 @@ class PollVoteNotFoundError(NotFound):
 
 class PollNotInClubError(NotFound):
     """Raised when the requested poll does not belong to the given club."""
+
+class PollNominationNotFoundError(NotFound):
+    """Raised when a poll nomination with the given ID does not exist in the poll."""
+
+class NominationExistsError(Conflict):
+    """Raised when the book was already nominated for the poll."""
+
+class NominationReviewedError(Conflict):
+    """Raised when approving or rejecting a nomination that was already reviewed."""

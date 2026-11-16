@@ -9,6 +9,7 @@ class CreateFollow(BaseModel):
 class GetFollow(BaseModel):
     """Response payload representing a follow relationship between two users."""
 
+    id: int
     follower_id: int
     follower_username: str | None = None
     followed_id: int

@@ -10,7 +10,7 @@ from src.backend.identity.auth.exceptions.auth import InvalidTokenError, LinkExp
 from src.backend.identity.auth.managers.auth import AuthManager
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.auth.schemas.auth import UserRegister, ChangeUserPassword, ResetPassword, UpdateUser, RefreshToken, \
-    ForgotPassword, OAuthProviderEnum, OAuthLogin
+    ForgotPassword, OAuthProviderEnum, OAuthLogin, GetMe, ResendVerification
 from src.backend.identity.auth.services.email import decode_verification_token
 from src.backend.identity.users.dependencies.user import get_user_manager
 
@@ -26,6 +26,7 @@ router = APIRouter(
 login_limiter = RateLimiter("login")
 register_limiter = RateLimiter("register")
 forgot_password_limiter = RateLimiter("forgot-password")
+resend_verification_limiter = RateLimiter("resend-verification")
 reset_password_limiter = RateLimiter("reset-password")
 oauth_login_limiter = RateLimiter("oauth-login")
 
@@ -84,6 +85,7 @@ class AuthRouter:
     @router.post(
         "/register",
         summary="user registration",
+        response_model=GetMe,
         status_code=status.HTTP_201_CREATED,
         responses=error_responses(400, 409, 429),
     )
@@ -143,6 +145,7 @@ class AuthRouter:
     @router.get(
         "/me",
         summary="getting current user",
+        response_model=GetMe,
         status_code=status.HTTP_200_OK,
         responses=error_responses(401),
     )
@@ -170,6 +173,7 @@ class AuthRouter:
     @router.delete(
         "/delete",
         summary="delete account",
+        response_model=GetMe,
         status_code=status.HTTP_200_OK,
         responses=error_responses(401),
     )
@@ -224,6 +228,23 @@ class AuthRouter:
         await forgot_password_limiter.check(request.client.host)
         result = await self.manager.forgot_password(payload)
         await forgot_password_limiter.record_failure(request.client.host)
+        return result
+
+    @router.post(
+        "/resend-verification",
+        summary="sending the email-verification link again",
+        status_code=status.HTTP_200_OK,
+        responses=error_responses(429),
+    )
+    async def resend_verification(
+            self,
+            request: Request,
+            payload: ResendVerification
+    ):
+        """Sends the verification email again if the address belongs to an unverified user."""
+        await resend_verification_limiter.check(request.client.host)
+        result = await self.manager.resend_verification(payload)
+        await resend_verification_limiter.record_failure(request.client.host)
         return result
 
     @router.post(

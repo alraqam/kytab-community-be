@@ -63,6 +63,7 @@ class ClubJoinRequestManager:
         join_request = await self.request_repo.create_request(
             club_id=club.id,
             user_id=user.id,
+            answer=request.answer,
         )
 
         await self.session.commit()
@@ -196,3 +197,17 @@ class ClubJoinRequestManager:
         is_owner_or_moderator(club, user.id)
         requests = await self.request_repo.get_club_requests(club.id)
         return requests
+
+    async def get_user_requests(
+            self,
+            user: User
+    ) -> list[ClubJoinRequest]:
+        """Returns the current user's pending, non-expired join requests.
+
+        Args:
+            user: Authenticated user.
+
+        Returns:
+            List of pending ClubJoinRequest instances.
+        """
+        return await self.request_repo.get_user_requests(user.id)

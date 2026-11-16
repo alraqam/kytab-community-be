@@ -17,10 +17,11 @@ import type {
   GetMembership,
   GetProfile,
   GetWork,
+  InviteLink,
   LoginResult,
   Token,
+  ClubCurrentBook,
 } from "./types";
-import { mockApi } from "@/lib/mocks/adapter";
 import { languageCodes } from "@/lib/clubs/labels";
 import { realLibraryApi } from "./library-real";
 import { realSocial } from "./social-real";
@@ -67,6 +68,9 @@ export const realApi: Api = {
     async forgotPassword(email) {
       await request("/auth/forgot-password", { method: "POST", body: { email }, auth: false });
     },
+    async resendVerification(email) {
+      await request("/auth/resend-verification", { method: "POST", body: { email }, auth: false });
+    },
     async resetPassword(body) {
       await request("/auth/reset-password", { method: "POST", body, auth: false });
     },
@@ -101,26 +105,53 @@ export const realApi: Api = {
       form.append("cover", file);
       await request(`/clubs/${clubId}/cover`, { method: "PUT", body: form });
     },
-    // [pending backend] no endpoint writes club genres yet.
-    setGenres: (clubId, genreIds) => mockApi.clubs.setGenres(clubId, genreIds),
-    // [pending backend] no cover colour field yet.
-    setCoverTone: (clubId, tone) => mockApi.clubs.setCoverTone(clubId, tone),
+    setGenres: (clubId, genreIds) => request(`/clubs/${clubId}`, { method: "PUT", body: { genre_ids: genreIds } }),
+    setCoverTone: (clubId, tone) => request(`/clubs/${clubId}`, { method: "PUT", body: { cover_tone: tone } }),
     join: (clubId) => request<GetMembership>(`/clubs/${clubId}/membership/`, { method: "POST" }),
-    // [pending backend] the join-question answer is not stored yet.
-    requestJoin: (clubId) => request<GetJoinRequest>("/join-request/", { method: "POST", body: { club_id: clubId } }),
+    requestJoin: (clubId, answer) =>
+      request<GetJoinRequest>("/join-request/", { method: "POST", body: { club_id: clubId, answer: answer?.trim() || null } }),
     async relation(clubId) {
-      // [pending backend] there is no "my join requests" endpoint, so "pending" cannot be detected.
-      const mine = await request<GetMembership[]>("/membership/");
-      return mine.some((m) => m.club_id === clubId) ? "member" : "none";
+      const [mine, requests] = await Promise.all([request<GetMembership[]>("/membership/"), request<GetJoinRequest[]>("/join-request/my")]);
+      if (mine.some((m) => m.club_id === clubId)) return "member";
+      return requests.some((r) => r.club_id === clubId) ? "pending" : "none";
     },
-    // [pending backend]
-    joinSettings: (clubId) => mockApi.clubs.joinSettings(clubId),
+    async joinSettings(clubId) {
+      const preview = await request<GetClubPreview>(`/clubs/${clubId}/preview`);
+      return { club_id: clubId, join_question: preview.join_question ?? null };
+    },
     myMemberships: () => request<GetMembership[]>("/membership/"),
     members: (clubId) => request<GetMembership[]>(`/clubs/${clubId}/membership/members`),
   },
 
-  // [pending backend] invite links do not exist yet; served by the mock adapter.
-  invites: mockApi.invites,
+  invites: {
+    list: (clubId) => request<InviteLink[]>(`/clubs/${clubId}/invite-link/`),
+    create: (clubId, body) => request<InviteLink>(`/clubs/${clubId}/invite-link/`, { method: "POST", body }),
+    revoke: (clubId, linkId) => request(`/clubs/${clubId}/invite-link/${linkId}`, { method: "DELETE" }),
+    async resolve(code) {
+      const landing = await request<{ link: InviteLink; club: GetClub; current_books: ClubCurrentBook[]; member_names: string[] }>(
+        `/invite-link/${encodeURIComponent(code)}`,
+        { auth: false },
+      );
+      const book = landing.current_books[0];
+      return {
+        link: landing.link,
+        club: {
+          ...toCard(landing.club),
+          current_book: book ? { work_id: book.work_id, title: book.title ?? "", author: null, cover_url: null } : null,
+        },
+        join_question: landing.club.join_question ?? null,
+        progress: null, // stage numbers are not part of the landing payload
+        member_names: landing.member_names,
+      };
+    },
+    async use(code, answer) {
+      const res = await request<{ result: "member" | "pending" }>(`/invite-link/${encodeURIComponent(code)}/use`, {
+        method: "POST",
+        body: { answer: answer?.trim() || null },
+      });
+      return res.result;
+    },
+  },
 
   invitations: {
     byToken: (token) => request<GetInvitation>("/invitation/email", { query: { token } }),
@@ -183,7 +214,6 @@ function toCard(club: GetClub, preview?: GetClubPreview): ClubCard {
     current_book: book ? { work_id: book.work_id, title: book.title ?? "", author: null, cover_url: null } : null,
     language_codes: languageCodes(club.language),
     active_this_week: false, // [pending backend]
-    cover_tone: null,
   };
 }
 

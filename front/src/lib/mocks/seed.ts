@@ -170,7 +170,7 @@ export const seedWorks: GetWork[] = [
   work(40, "Jimjitlik", [29], [5, 6], "uz"),
 ];
 
-/** Series and their reading order (phase 6). [pending backend: GetWork.series has no position] */
+/** Series and their reading order (phase 6). */
 export const seedSeries: { id: number; name: string; workIds: number[] }[] = [
   { id: 1, name: "Xamsa", workIds: [4, 10, 28, 29, 30] },
   { id: 2, name: "Yer dengizi", workIds: [16, 31, 32] },

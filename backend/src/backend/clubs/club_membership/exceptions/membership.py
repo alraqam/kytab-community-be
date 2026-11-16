@@ -68,3 +68,9 @@ class InviteeEmailDisabledError(Conflict):
 
 class ClubMemberCapReachedError(Conflict):
     """Raised when a club has reached its maximum member count."""
+
+class InviteLinkNotFoundError(NotFound):
+    """Raised when no invite link matches the given ID or code."""
+
+class InviteLinkUnavailableError(Conflict):
+    """Raised when an invite link is expired, revoked, or used up."""

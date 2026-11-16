@@ -44,7 +44,7 @@ class ClubPostExport(BaseModel):
     """Export payload representing a single club post."""
 
     thread_title: str | None = None
-    title: str
+    title: str | None = None
     body: str
     is_spoiler: bool
     created_at: datetime

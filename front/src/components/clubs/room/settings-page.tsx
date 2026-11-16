@@ -242,8 +242,6 @@ function PrivacySection() {
             )}
           </div>
           <Toggle label="A'zolar ham taklif qila oladi" description="O'chirilsa, faqat egasi va moderatorlar taklif yuboradi" checked={s.members_can_invite} onChange={(v) => patch({ members_can_invite: v })} />
-          <Toggle label="Spoyler himoyasi" description="Bosqichga yetmaganlarga mavzu matni yopiq ko'rinadi" checked={s.spoiler_protection} onChange={(v) => patch({ spoiler_protection: v })} />
-          <Toggle label="Muhokamalar faqat a'zolarga" description="Yoqilsa, a'zo bo'lmaganlar sarlavhalarni ham ko'rmaydi" checked={s.members_only_discussions} onChange={(v) => patch({ members_only_discussions: v })} />
         </div>
       ) : (
         <div className="mt-6 h-40 animate-pulse rounded-panel bg-surface-muted" />

@@ -315,7 +315,7 @@ export const mockThreads: ThreadsApi = {
     const t = clubThreads(clubId).find((x) => x.id === threadId);
     return t ? reply(t) : fail(404, "Thread not found");
   },
-  create(clubId, { title, milestone }) {
+  create(clubId, { title, milestone, final }) {
     const g = guard(clubId);
     if (g) return g;
     const user = me()!;
@@ -333,6 +333,7 @@ export const mockThreads: ThreadsApi = {
         created_by_username: user.username,
         is_locked: false,
         is_pinned: false,
+        is_final: !!milestone && !!final,
         created_at: now(),
         updated_at: now(),
       };
@@ -794,8 +795,6 @@ function defaultSettings(clubId: number): ClubSettings {
     ask_join_question: !!q,
     join_question: q,
     members_can_invite: true,
-    spoiler_protection: true,
-    members_only_discussions: false,
   };
 }
 

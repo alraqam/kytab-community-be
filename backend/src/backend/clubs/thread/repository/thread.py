@@ -20,6 +20,7 @@ class ThreadRepository:
             created_by_id: int,
             session_id: int | None = None,
             milestone_id: int | None = None,
+            is_final: bool = False,
     ) -> Thread:
         """Inserts a new thread, unlocked and unpinned by default.
 
@@ -30,6 +31,7 @@ class ThreadRepository:
             created_by_id: ID of the user creating the thread.
             session_id: ID of the reading session the thread is scoped to, or None for a general thread.
             milestone_id: ID of the milestone the thread is scoped to, or None for a general thread.
+            is_final: Whether post bodies open only to members who finished the book.
 
         Returns:
             Newly created Thread instance.
@@ -43,6 +45,7 @@ class ThreadRepository:
             is_pinned=False,
             session_id=session_id,
             milestone_id=milestone_id,
+            is_final=is_final,
         )
         self.session.add(result)
         await self.session.flush()

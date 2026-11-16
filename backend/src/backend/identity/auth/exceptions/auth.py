@@ -34,6 +34,9 @@ class InvalidTokenTypeError(Unauthorized):
 class UnverifiedUserError(Forbidden):
     """Raised when an action requires a verified email but the user is unverified."""
 
+class InactiveUserError(Forbidden):
+    """Raised when a suspended (inactive) user tries to sign in or use the API."""
+
 class NotSessionOwnerError(Forbidden):
     """Raised when a user attempts to revoke a session they do not own."""
 

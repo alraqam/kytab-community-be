@@ -85,9 +85,12 @@ class UserRegister(UserBase):
         return validate_password(value)
 
 class ChangeUserPassword(BaseModel):
-    """Request payload for changing the user's password; validates the new password on input."""
+    """Request payload for changing the user's password; validates the new password on input.
 
-    old_password: str
+    old_password may be omitted only by users without a password yet (Google/Apple sign-ups).
+    """
+
+    old_password: str | None = None
     new_password: str
 
     @field_validator("new_password", mode="before")
@@ -131,6 +134,29 @@ class ResetPassword(BaseModel):
 
 class UpdateUser(UserBase):
     """Request payload for updating the user's profile fields (username, email, etc.)."""
+
+class GetMe(BaseModel):
+    """Response payload for the current user, without credentials or secrets."""
+
+    id: int
+    email: str
+    username: str
+    role: str
+    is_active: bool
+    is_verified: bool
+    is_2fa_enabled: bool
+    has_password: bool
+    username_changed_at: datetime | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+class ResendVerification(BaseModel):
+    """Request payload for sending the email-verification link again.
+
+    email also accepts a username, so the login page can send whatever the user typed.
+    """
+
+    email: str
 
 class TwoFactorRequired(BaseModel):
     """Response returned from login when the account has two-factor authentication enabled."""

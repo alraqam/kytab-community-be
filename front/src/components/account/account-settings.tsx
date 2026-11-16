@@ -124,7 +124,10 @@ function IdentityForm({ user }: { user: AuthUser }) {
 }
 
 function PasswordForm() {
+  const { user, refresh } = useSession();
   const toast = useToast();
+  // Google/Apple sign-ups set their first password without the old one.
+  const firstPassword = user?.has_password === false;
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -138,15 +141,16 @@ function PasswordForm() {
     e.preventDefault();
     setSubmitted(true);
     setError(null);
-    if (!current || !passwordValid(next) || next !== repeat) return;
+    if ((!firstPassword && !current) || !passwordValid(next) || next !== repeat) return;
     setSaving(true);
     try {
-      await api.account.changePassword({ old_password: current, new_password: next });
+      await api.account.changePassword({ old_password: firstPassword ? null : current, new_password: next });
+      if (firstPassword) await refresh();
       setCurrent("");
       setNext("");
       setRepeat("");
       setSubmitted(false);
-      toast.success("Parol yangilandi", "Boshqa qurilmalardagi seanslarni Xavfsizlik bo'limida yopishingiz mumkin.");
+      toast.success(firstPassword ? "Parol o'rnatildi" : "Parol yangilandi", "Boshqa qurilmalardagi seanslarni Xavfsizlik bo'limida yopishingiz mumkin.");
     } catch (err) {
       setError(accountErrorMessage(err));
     } finally {
@@ -155,17 +159,26 @@ function PasswordForm() {
   }
 
   return (
-    <SettingsSection title="Parol" description="Kamida 8 belgi: katta va kichik harf, raqam va maxsus belgi.">
+    <SettingsSection
+      title="Parol"
+      description={
+        firstPassword
+          ? "Siz Google yoki Apple orqali kirgansiz. Parol o'rnatsangiz, pochta va parol bilan ham kira olasiz. Kamida 8 belgi: katta va kichik harf, raqam va maxsus belgi."
+          : "Kamida 8 belgi: katta va kichik harf, raqam va maxsus belgi."
+      }
+    >
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
         {error && <Alert tone="error">{error}</Alert>}
-        <PasswordInput
-          label="Joriy parol"
-          value={current}
-          onChange={(e) => setCurrent(e.target.value)}
-          autoComplete="current-password"
-          error={submitted && !current ? "Joriy parolni kiriting" : undefined}
-          className="md:max-w-[calc(50%-0.625rem)]"
-        />
+        {!firstPassword && (
+          <PasswordInput
+            label="Joriy parol"
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+            autoComplete="current-password"
+            error={submitted && !current ? "Joriy parolni kiriting" : undefined}
+            className="md:max-w-[calc(50%-0.625rem)]"
+          />
+        )}
         <div className="grid gap-5 md:grid-cols-2">
           <PasswordInput
             label="Yangi parol"
@@ -184,8 +197,8 @@ function PasswordForm() {
           />
         </div>
         <div className="flex justify-end">
-          <Button type="submit" loading={saving} disabled={!current || !next || !repeat}>
-            Parolni yangilash
+          <Button type="submit" loading={saving} disabled={(!firstPassword && !current) || !next || !repeat}>
+            {firstPassword ? "Parolni o'rnatish" : "Parolni yangilash"}
           </Button>
         </div>
       </form>

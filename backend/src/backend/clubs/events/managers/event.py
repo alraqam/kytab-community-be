@@ -8,6 +8,7 @@ from src.backend.clubs.clubs.models.club import Club
 from src.backend.clubs.events.exceptions.event import EventDateInPastError, EventNotFoundError
 from src.backend.clubs.events.models.event import ClubEvent
 from src.backend.clubs.events.repository.event import ClubEventRepository
+from src.backend.clubs.events.repository.reminder import EventReminderRepository
 from src.backend.clubs.events.schemas.event import CreateClubEvent, UpdateClubEvent
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.managers.user import UserManager
@@ -28,6 +29,7 @@ class ClubEventManager:
         """
         self.session = session
         self.event_repo = ClubEventRepository(session)
+        self.reminder_repo = EventReminderRepository(session)
         self.membership_manager = ClubMembershipManager(session)
         self.user_manager = UserManager(session)
         self.notification_manager = NotificationManager(session)
@@ -156,6 +158,8 @@ class ClubEventManager:
             location_text=request.location_text,
             meeting_url=request.meeting_url,
         )
+        if request.start_at:
+            await self.reminder_repo.reset_event_reminders(event.id)
 
         await self.session.commit()
 

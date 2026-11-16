@@ -14,6 +14,7 @@ import { RoomPage } from "./room-page";
 import { useClubRoom } from "./room-provider";
 
 const GENERAL = "umumiy";
+const FINAL = "yakuniy";
 
 /** 08 Yangi mavzu (K-NewThread), without the subscription checkbox. `?bosqich=` preselects the stage. */
 export function NewThreadPage() {
@@ -38,6 +39,7 @@ function NewThreadForm() {
   const defaultStage = (() => {
     const asked = params.get("bosqich");
     if (asked === GENERAL) return GENERAL;
+    if (asked === FINAL && pos.finished && milestones.length) return FINAL;
     if (asked && room.isOpen(Number(asked)) && milestones.some((m) => String(m.id) === asked)) return asked;
     if (pos.finished && milestones.length) return String(milestones[milestones.length - 1].id);
     if (pos.index >= 0) return String(milestones[pos.index].id);
@@ -59,13 +61,20 @@ function NewThreadForm() {
   const options = [
     { value: GENERAL, label: "Umumiy", meta: "spoylersiz", open: true },
     ...milestones.map((m) => ({ value: String(m.id), label: m.label, meta: room.isOpen(m.id) ? milestoneRange(milestones, m) : "siz hali yetmagansiz", open: room.isOpen(m.id) })),
+    ...(milestones.length
+      ? [{ value: FINAL, label: "Yakuniy", meta: pos.finished ? "kitobni tugatganlar" : "siz hali tugatmagansiz", open: pos.finished }]
+      : []),
   ];
 
-  const chosen = milestones.find((m) => String(m.id) === stage) ?? null;
+  // "Yakuniy" lives on the last milestone; only members who finished the book read it.
+  const isFinal = stage === FINAL;
+  const chosen = isFinal ? milestones[milestones.length - 1] : (milestones.find((m) => String(m.id) === stage) ?? null);
   const chosenIndex = chosen ? milestones.indexOf(chosen) : -1;
-  const reached = chosen
-    ? (progress.data ?? []).filter((p) => p.is_finished || milestones.findIndex((m) => m.id === p.milestone_id) >= chosenIndex).length
-    : 0;
+  const reached = isFinal
+    ? (progress.data ?? []).filter((p) => p.is_finished).length
+    : chosen
+      ? (progress.data ?? []).filter((p) => p.is_finished || milestones.findIndex((m) => m.id === p.milestone_id) >= chosenIndex).length
+      : 0;
   const others = Math.max(0, room.club.member_count - reached);
 
   const titleError = !title.trim() ? "Sarlavha yozing" : null;
@@ -79,8 +88,8 @@ function NewThreadForm() {
       const thread = await api.threads.create(room.clubId, {
         title: title.trim(),
         milestone: chosen && read ? { sessionId: read.session.id, milestoneId: chosen.id } : null,
+        final: isFinal,
       });
-      // [pending backend] posts still carry a title; the opening post repeats the thread title.
       await api.threads.createPost(thread, room.clubId, { title: thread.title, body: body.trim(), is_spoiler: spoiler });
       toast.success("Mavzu joylandi");
       router.push(`/davra/${room.clubId}/muhokamalar/${thread.id}`);
@@ -134,7 +143,9 @@ function NewThreadForm() {
           <Eye className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
             <b className="font-semibold">Kim ko&apos;radi:</b>{" "}
-            {chosen
+            {isFinal
+              ? `Kitobni tugatgan ${reached} a'zo matnni darhol ko'radi.${others > 0 ? ` Qolgan ${others} kishi faqat sarlavhani ko'radi — matn ular kitobni tugatganda ochiladi.` : ""}`
+              : chosen
               ? `${chosen.label}ga yetgan ${reached} a'zo matnni darhol ko'radi.${others > 0 ? ` Qolgan ${others} kishi faqat sarlavhani ko'radi — matn ular ${chosen.boundary_type === "page" ? `${chosen.boundary_value}-betga` : `${chosen.label}ga`} yetganda ochiladi.` : ""}`
               : "Umumiy mavzular spoylersiz — barcha a'zolar darhol o'qiydi. Kitob voqealarini bu yerda ochmang."}
           </span>

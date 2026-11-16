@@ -3,6 +3,7 @@ from datetime import timedelta, datetime, timezone
 from src.backend.core.task import task_session
 from src.backend.clubs.club_membership.managers.membership import ClubMembershipManager
 from src.backend.clubs.events.managers.event import ClubEventManager
+from src.backend.clubs.events.managers.reminder import EventReminderManager
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
@@ -41,3 +42,15 @@ def send_event_reminders():
     """Celery task that sends reminder notifications for events happening in 3 days."""
     import asyncio
     asyncio.run(_send_event_reminders())
+
+
+async def _send_personal_event_reminders():
+    """Sends members' personal event reminders whose time has come."""
+    async with task_session() as session:
+        await EventReminderManager(session).send_due_reminders()
+
+@celery_app.task
+def send_personal_event_reminders():
+    """Celery task that sends members' personal event reminders that are due."""
+    import asyncio
+    asyncio.run(_send_personal_event_reminders())

@@ -23,6 +23,7 @@ export interface UpdateProfile {
 }
 
 export interface GetFollow {
+  id: number;
   follower_id: number;
   follower_username: string | null;
   followed_id: number;

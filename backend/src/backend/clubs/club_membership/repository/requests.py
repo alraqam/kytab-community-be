@@ -18,12 +18,14 @@ class ClubJoinRequestRepository:
             self,
             club_id: int,
             user_id: int,
+            answer: str | None = None,
     ) -> ClubJoinRequest:
         """Creates a new join request with a 7-day expiry.
 
         Args:
             club_id: ID of the club the user wants to join.
             user_id: ID of the user sending the request.
+            answer: Answer to the club's join question, if any.
 
         Returns:
             Newly created ClubJoinRequest instance.
@@ -31,6 +33,7 @@ class ClubJoinRequestRepository:
         result = ClubJoinRequest(
             club_id=club_id,
             user_id=user_id,
+            answer=answer,
             expires_at=datetime.now() + timedelta(days=7)
         )
         self.session.add(result)
@@ -90,3 +93,24 @@ class ClubJoinRequestRepository:
         result = await self.session.execute(stmt)
         request = result.scalars().all()
         return request
+
+    async def get_user_requests(
+            self,
+            user_id: int
+    ) -> list[ClubJoinRequest]:
+        """Returns all pending, non-expired join requests sent by a user.
+
+        Args:
+            user_id: ID of the user.
+
+        Returns:
+            List of pending ClubJoinRequest instances.
+        """
+        stmt = select(ClubJoinRequest).where(
+            and_(
+                ClubJoinRequest.user_id == user_id,
+                ClubJoinRequest.status == JoinRequestStatus.pending,
+                ClubJoinRequest.expires_at >= datetime.now()
+            ))
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())

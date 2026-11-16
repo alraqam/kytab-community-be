@@ -12,7 +12,7 @@ from src.backend.clubs.club_membership.managers.membership import ClubMembership
 from src.backend.clubs.club_membership.models.membership import ClubInvitation
 from src.backend.clubs.club_membership.repository.invitation import ClubInvitationRepository
 from src.backend.clubs.club_membership.schemas.membership import SendInvitation, InvitationStatus, InvitationEmail
-from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator
+from src.backend.clubs.club_membership.permissions.membership import can_invite
 from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.core.storage import StorageService
 from src.backend.identity.auth.models.auth import User
@@ -46,7 +46,7 @@ class ClubInvitationManager:
             user: User,
             request: SendInvitation
     ) -> ClubInvitation:
-        """Sends a club invitation to a user; requires owner or moderator role.
+        """Sends a club invitation to a user; requires the right to invite (see can_invite).
 
         Args:
             user: Authenticated user sending the invitation.
@@ -56,11 +56,11 @@ class ClubInvitationManager:
             Newly created ClubInvitation instance.
 
         Raises:
-            IsNotClubOwnerError: When the sender is not an owner or moderator.
+            IsNotClubOwnerError: When the sender may not invite to this club.
             AlreadyClubMemberError: When the target user is already a member.
         """
         club = await self.club_manager.get_club_by_id(request.club_id)
-        is_owner_or_moderator(club, user.id)
+        can_invite(club, user.id)
 
         invited_user = await self.user_manager.get_user_by_id(request.user_id)
 
@@ -96,7 +96,7 @@ class ClubInvitationManager:
             user: User,
             request: SendInvitation
     ) -> ClubInvitation:
-        """Sends a club invitation along with an invite email; requires owner or moderator role.
+        """Sends a club invitation along with an invite email; requires the right to invite (see can_invite).
 
         Args:
             user: Authenticated user sending the invitation.
@@ -106,14 +106,14 @@ class ClubInvitationManager:
             Newly created ClubInvitation instance.
 
         Raises:
-            IsNotClubOwnerError: When the sender is not an owner or moderator.
+            IsNotClubOwnerError: When the sender may not invite to this club.
             AlreadyClubMemberError: When the target user is already a member.
             MemberBlockedError: When the target user is blocked from the club.
             DuplicateInvitationError: When a pending invitation already exists.
             InviteeEmailDisabledError: When the invited user does not accept email invitations.
         """
         club = await self.club_manager.get_club_by_id(request.club_id)
-        is_owner_or_moderator(club, user.id)
+        can_invite(club, user.id)
 
         invited_user = await self.user_manager.get_user_by_id(request.user_id)
 

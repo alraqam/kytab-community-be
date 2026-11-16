@@ -1,6 +1,8 @@
 "use client";
 
 import { Check, Copy, Download, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
+import Link from "next/link";
+import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { Alert, Button, Checkbox, CodeInput, Modal, PasswordInput, Stepper, Tag, useToast } from "@/components/ui";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
@@ -163,6 +165,12 @@ function SetupDialog({ onClose }: { onClose(): void }) {
           {!setup && !startError && <div className="h-28 animate-pulse rounded-panel bg-surface-sunken/60" />}
           {setup && (
             <>
+              <div className="hidden flex-col items-center gap-2 rounded-panel bg-surface-muted p-4 sm:flex">
+                <div className="rounded-xl bg-white p-3">
+                  <QRCodeSVG value={setup.provisioning_uri} size={168} aria-label="Autentifikator ilovasi uchun QR kod" />
+                </div>
+                <p className="text-center text-sm text-muted">Ilovada QR kodni skanerlang yoki quyidagi kalitni kiriting.</p>
+              </div>
               <div className="rounded-panel bg-surface-muted p-4">
                 <p className="text-xs font-semibold tracking-wide text-muted uppercase">Sozlash kaliti</p>
                 <p className="mt-2 font-mono text-lg font-semibold tracking-wider break-all text-ink">{groups(setup.secret)}</p>
@@ -221,7 +229,8 @@ function SetupDialog({ onClose }: { onClose(): void }) {
 /* ---------- disable ---------- */
 
 function DisableDialog({ open, onClose }: { open: boolean; onClose(): void }) {
-  const { refresh } = useSession();
+  const { user, refresh } = useSession();
+  const noPassword = user?.has_password === false;
   const toast = useToast();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -237,10 +246,14 @@ function DisableDialog({ open, onClose }: { open: boolean; onClose(): void }) {
       open={open}
       onClose={close}
       title="Himoyani o'chirasizmi?"
-      description="Shundan so'ng akkauntga faqat parol bilan kiriladi. Tasdiqlash uchun parolingizni kiriting."
+      description={
+        noPassword
+          ? "Himoyani o'chirish uchun parol kerak. Siz Google yoki Apple orqali kirgansiz, shuning uchun avval parol o'rnating."
+          : "Shundan so'ng akkauntga faqat parol bilan kiriladi. Tasdiqlash uchun parolingizni kiriting."
+      }
       confirmLabel="O'chirish"
       danger
-      canConfirm={!!password}
+      canConfirm={!noPassword && !!password}
       onConfirm={async () => {
         setError(null);
         try {
@@ -256,7 +269,13 @@ function DisableDialog({ open, onClose }: { open: boolean; onClose(): void }) {
     >
       <div className="flex flex-col gap-3">
         {error && <Alert tone="error">{error}</Alert>}
-        <PasswordInput label="Parol" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        {noPassword ? (
+          <Link href="/sozlamalar/akkaunt" className="text-[0.9375rem] font-semibold text-primary underline">
+            Akkaunt va parol bo&apos;limiga o&apos;tish
+          </Link>
+        ) : (
+          <PasswordInput label="Parol" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        )}
         <p className="flex items-center gap-1.5 text-xs text-muted">
           <Check className="size-3.5" aria-hidden /> Zaxira kodlari ham bekor bo&apos;ladi.
         </p>

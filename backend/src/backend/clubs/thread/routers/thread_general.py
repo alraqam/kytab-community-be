@@ -125,6 +125,22 @@ class ThreadGeneralRouter:
         await self.manager.delete_thread(self.user, self.club, thread)
 
     @router.get(
+        "/{thread_id}",
+        summary="getting club thread by id",
+        response_model=GetThread,
+        tags=["threads"],
+        status_code=status.HTTP_200_OK,
+        responses=error_responses(401, 403, 404),
+    )
+    async def get_club_thread(
+            self,
+            thread: Thread = Depends(get_thread_general_or_404)
+    ):
+        """Returns any thread of the club by ID (general or milestone), without post bodies."""
+        result = await self.manager.reveal_thread(self.user, self.club, thread)
+        return result
+
+    @router.get(
         "/",
         summary="getting club general threads",
         response_model=list[GetThread],

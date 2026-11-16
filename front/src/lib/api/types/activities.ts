@@ -9,6 +9,8 @@ export interface GetVotingPoll {
   club_name: string | null;
   created_by_id: number;
   created_by_username: string | null;
+  title?: string | null;
+  description?: string | null;
   closes_at: ISODateTime;
   status: VotingStatus;
   created_at: ISODateTime;

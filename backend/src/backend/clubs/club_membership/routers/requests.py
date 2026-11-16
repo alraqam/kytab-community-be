@@ -38,6 +38,20 @@ class ClubJoinRequestRouter:
         result = await self.manager.send_join_request(self.user, request)
         return result
 
+    @router.get(
+        "/my",
+        summary="getting current user's pending join requests",
+        response_model=list[GetJoinRequest],
+        status_code=status.HTTP_200_OK,
+        responses=error_responses(401),
+    )
+    async def get_my_join_requests(
+            self,
+    ):
+        """Returns the current user's pending, non-expired join requests."""
+        result = await self.manager.get_user_requests(self.user)
+        return result
+
     @router.put(
         "/{join_request_id}/accept",
         summary="accepting join request",

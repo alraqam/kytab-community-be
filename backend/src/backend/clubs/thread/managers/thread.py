@@ -1,14 +1,11 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.backend.clubs.reading_session.managers.milestone import MilestoneManager
-from src.backend.clubs.reading_session.managers.progress import MilestoneProgressManager
-from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, can_view_club, bypasses_spoiler_gate
+from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, can_view_club
 from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.core.storage import StorageService
 from src.backend.clubs.clubs.models.club import Club
 from src.backend.clubs.reading_session.models.reading_session import ReadingSession, Milestone
-from src.backend.clubs.thread.exceptions.thread import LockedThreadError, PinnedThreadError, ThreadNotFoundError, \
-    MilestoneNotReachedError
+from src.backend.clubs.thread.exceptions.thread import LockedThreadError, PinnedThreadError, ThreadNotFoundError
 from src.backend.clubs.thread.models.thread import Thread
 from src.backend.clubs.thread.repository.thread import ThreadRepository
 from src.backend.clubs.thread.schemas.thread import CreateThread, UpdateThread
@@ -30,8 +27,6 @@ class ThreadManager:
         self.session = session
         self.thread_repo = ThreadRepository(session)
         self.club_manager = ClubManager(session, StorageService())
-        self.milestone_progress_manager = MilestoneProgressManager(session)
-        self.milestone_manager = MilestoneManager(session)
 
     async def create_milestone_thread(
             self,
@@ -65,6 +60,7 @@ class ThreadManager:
             created_by_id=user.id,
             session_id=reading_session.id,
             milestone_id=milestone.id,
+            is_final=request.is_final,
         )
         await self.session.commit()
         return await self.thread_repo.get_thread_by_id(response.id)
@@ -319,9 +315,11 @@ class ThreadManager:
             reading_session: ReadingSession,
             milestone: Milestone,
     ) -> list[Thread]:
-        """Lists threads scoped to a session milestone, gated by the user's reading progress.
+        """Lists threads scoped to a session milestone.
 
-        Platform staff who are not members of the club skip the progress gate.
+        Titles are listed for every milestone, including ones the user has not reached,
+        so members can see what is ahead; post bodies stay gated by progress (see
+        PostManager.get_posts).
 
         Args:
             user: User requesting the threads; must be a club member or platform staff.
@@ -336,8 +334,6 @@ class ThreadManager:
             NotClubMemberError: When a non-staff user is not a member of a public club.
             ClubAccessDeniedError: When a non-staff user is not a member of a private or
                 secret club (indistinguishable from the club not existing).
-            MilestoneNotReachedError: When the user has no recorded progress, or has not
-                yet reached the given milestone.
         """
         await can_view_club(club, user, self.session, viewed=f"threads of milestone {milestone.id}")
 
@@ -345,21 +341,6 @@ class ThreadManager:
             session_id=reading_session.id,
             milestone_id=milestone.id,
         )
-
-        if bypasses_spoiler_gate(club, user):
-            return threads
-
-        progress = await self.milestone_progress_manager.get_user_milestone_progress(reading_session, user)
-        if not progress:
-            raise MilestoneNotReachedError("Milestone for this thread not reached")
-
-        if progress.is_finished:
-            return threads
-
-        index_reached = await self.milestone_manager.get_milestone_by_id(milestone_id=progress.milestone_id)
-        if milestone.order_index > index_reached.order_index:
-            raise MilestoneNotReachedError("Milestone for this thread not reached")
-
         return threads
 
     async def reveal_thread(

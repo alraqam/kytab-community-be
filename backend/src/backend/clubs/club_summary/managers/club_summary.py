@@ -61,7 +61,7 @@ class ClubSummaryManager:
             club_id=club.id,
             club_name=club.name,
             member_count=len(memberships),
-            latest_post_title=latest_post.title if latest_post else None,
+            latest_post_title=(latest_post.title or latest_post.thread_title) if latest_post else None,
             latest_post_created_at=latest_post.created_at if latest_post else None,
             latest_post_author_username=latest_post.author_username if latest_post else None,
             next_event_title=next_event.title if next_event else None,

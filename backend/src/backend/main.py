@@ -1,8 +1,11 @@
 """FastAPI application entrypoint: wires up all feature routers and global exception handlers."""
 
 from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy.exc import IntegrityError
+
+from src.backend.core.settings import settings
 
 from src.backend.core.exceptions import Unauthorized, Forbidden, NotFound, Conflict, BadRequest, ServiceUnavailable, \
     TooManyRequests
@@ -54,6 +57,8 @@ from src.backend.clubs.club_membership.routers.requests import router as request
 from src.backend.clubs.club_membership.routers.invitation import router as invitation_router
 from src.backend.clubs.club_membership.routers.user_membership import router as user_membership_router
 from src.backend.clubs.club_membership.routers.block import router as club_block_router
+from src.backend.clubs.club_membership.routers.invite_link import router as club_invite_link_router
+from src.backend.clubs.club_membership.routers.invite_link_code import router as invite_link_code_router
 from src.backend.clubs.reading_session.routers.session import router as reading_sessions_router
 from src.backend.clubs.reading_session.routers.milestone import router as milestone_router
 from src.backend.clubs.reading_session.routers.progress import router as milestone_progress_router
@@ -66,9 +71,11 @@ from src.backend.clubs.thread.routers.reaction_session import router as reaction
 from src.backend.clubs.thread.routers.reaction_general import router as reaction_general_router
 from src.backend.clubs.voting.routers.voting_poll import router as voting_poll_router
 from src.backend.clubs.voting.routers.poll_candidate import router as poll_candidate_router
+from src.backend.clubs.voting.routers.poll_nomination import router as poll_nomination_router
 from src.backend.clubs.voting.routers.vote_poll import router as vote_poll_router
 from src.backend.clubs.events.routers.event import router as event_router
 from src.backend.clubs.events.routers.rsvp import router as event_rsvp_router
+from src.backend.clubs.events.routers.reminder import router as event_reminder_router
 from src.backend.clubs.analytics.routers.public import router as club_analytics_router
 from src.backend.clubs.analytics.routers.admin import router as club_analytics_admin_router
 from src.backend.clubs.club_summary.routers.club_summary import router as club_summary_router
@@ -96,6 +103,14 @@ app = FastAPI(
     redirect_slashes=False,
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.FRONTEND_URL],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 Instrumentator().instrument(app).expose(app)
 
 
@@ -119,11 +134,14 @@ review_router.include_router(review_like_router)
 work_router.include_router(review_router)
 clubs_public_router.include_router(membership_router)
 clubs_public_router.include_router(club_block_router)
+clubs_public_router.include_router(club_invite_link_router)
 clubs_public_router.include_router(club_complaint_router)
 voting_poll_router.include_router(poll_candidate_router)
+voting_poll_router.include_router(poll_nomination_router)
 voting_poll_router.include_router(vote_poll_router)
 clubs_public_router.include_router(voting_poll_router)
 event_router.include_router(event_rsvp_router)
+event_router.include_router(event_reminder_router)
 clubs_public_router.include_router(event_router)
 clubs_public_router.include_router(club_analytics_router)
 clubs_public_router.include_router(club_summary_router)
@@ -160,6 +178,7 @@ api_v1_router.include_router(clubs_admin_router)
 api_v1_router.include_router(club_analytics_admin_router)
 api_v1_router.include_router(user_membership_router)
 api_v1_router.include_router(invitation_router)
+api_v1_router.include_router(invite_link_code_router)
 api_v1_router.include_router(request_router)
 api_v1_router.include_router(public_complaint_router)
 api_v1_router.include_router(admin_complaint_router)

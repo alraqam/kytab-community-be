@@ -1,9 +1,10 @@
-from sqlalchemy import Column, BigInteger, ForeignKey, UniqueConstraint, String, DateTime, select
+from sqlalchemy import Column, BigInteger, ForeignKey, UniqueConstraint, String, DateTime, Integer, select
 from sqlalchemy.orm import column_property
 
 from src.backend.clubs.clubs.models.club import Club
 from src.backend.core.models import Base, IntIdMixin, TimeActionMixin
 from src.backend.identity.auth.models.auth import User
+from src.backend.identity.profile.models.profile import Profile
 
 
 class ClubMembership(Base, IntIdMixin, TimeActionMixin):
@@ -52,6 +53,21 @@ class ClubJoinRequest(Base, IntIdMixin, TimeActionMixin):
     user_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     status = Column(String(20), nullable=False, default="pending")
     expires_at = Column(DateTime, nullable=False)
+    answer = Column(String(1000), nullable=True)
+
+
+class ClubInviteLink(Base, IntIdMixin, TimeActionMixin):
+    """ORM model representing a shareable link that lets anyone holding it join a club."""
+
+    __tablename__ = "club_invite_link"
+
+    club_id = Column(BigInteger, ForeignKey("clubs.id", ondelete="CASCADE"), nullable=False)
+    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    code = Column(String(32), nullable=False, unique=True)
+    max_uses = Column(Integer, nullable=True)
+    uses = Column(Integer, nullable=False, default=0)
+    expires_at = Column(DateTime, nullable=True)
+    revoked_at = Column(DateTime, nullable=True)
 
 
 ClubMembership.username = column_property(
@@ -83,4 +99,11 @@ ClubJoinRequest.club_name = column_property(
 )
 ClubJoinRequest.username = column_property(
     select(User.username).where(User.id == ClubJoinRequest.user_id).correlate_except(User).scalar_subquery()
+)
+
+ClubInviteLink.created_by_username = column_property(
+    select(User.username).where(User.id == ClubInviteLink.created_by_id).correlate_except(User).scalar_subquery()
+)
+ClubInviteLink.created_by_fullname = column_property(
+    select(Profile.fullname).where(Profile.user_id == ClubInviteLink.created_by_id).correlate_except(Profile).scalar_subquery()
 )

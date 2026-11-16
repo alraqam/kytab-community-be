@@ -12,6 +12,7 @@ export function authErrorMessage(error: unknown, context: "login" | "register" |
 
   if (error.status === 429) return "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.";
   if (error.status >= 500) return "Serverda xatolik. Birozdan keyin qayta urinib ko'ring.";
+  if (error.status === 403 && detail.includes("suspended")) return "Akkauntingiz bloklangan. Batafsil ma'lumot uchun qo'llab-quvvatlash xizmatiga yozing.";
 
   switch (context) {
     case "login":

@@ -146,6 +146,7 @@ export const mockApi: Api = {
       return reply(undefined);
     },
     forgotPassword: () => reply(undefined),
+    resendVerification: () => reply(undefined),
     resetPassword({ token, new_password }) {
       const id = mockLinks.parse(token, "reset");
       if (id === null || !mockAccounts.byId(id)) return fail(401, "Invalid token");

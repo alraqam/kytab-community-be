@@ -277,6 +277,10 @@ class PostManager:
             reached_milestone = await self.milestone_manager.get_milestone_by_id(milestone_id=progress.milestone_id)
             spoiler_safe = milestone.order_index > reached_milestone.order_index
 
+        if thread.is_final and not bypasses_spoiler_gate(club, user) and not (progress and progress.is_finished):
+            # "Yakuniy" thread: only members who finished the book read the bodies.
+            spoiler_safe = True
+
         if spoiler_safe:
             return [
                 GetPostPartial(

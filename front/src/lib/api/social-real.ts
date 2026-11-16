@@ -257,9 +257,9 @@ export const realSocial: Pick<Api, "notifications" | "feed" | "social"> = {
     async declineRequest() {
       throw new ApiError(501, "Follow requests are not available yet");
     },
-    async unfollow() {
-      // [pending backend] DELETE /follow/ needs follow_id, which GetFollow does not return.
-      throw new ApiError(501, "Unfollow is not available yet");
+    async unfollow(userId) {
+      const follow = (await myFollowings()).find((f) => f.followed_id === userId);
+      if (follow) await request("/follow/", { method: "DELETE", query: { follow_id: follow.id } });
     },
     async followers(userId) {
       const user = await me();

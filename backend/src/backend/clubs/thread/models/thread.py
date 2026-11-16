@@ -18,6 +18,8 @@ class Thread(Base, IntIdMixin, TimeActionMixin):
     created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     is_locked = Column(Boolean, default=False)
     is_pinned = Column(Boolean, default=False)
+    # "Yakuniy" thread: post bodies open only to members who finished the book.
+    is_final = Column(Boolean, nullable=False, default=False)
 
 
 class Post(Base, IntIdMixin, TimeActionMixin):
@@ -28,8 +30,8 @@ class Post(Base, IntIdMixin, TimeActionMixin):
     thread_id = Column(BigInteger, ForeignKey("threads.id", ondelete="CASCADE"), nullable=False)
     parent_post_id = Column(BigInteger, ForeignKey("posts.id", ondelete="SET NULL"), nullable=True)
     author_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    title = Column(String(100), nullable=False)
-    body = Column(String(512), nullable=False)
+    title = Column(String(100), nullable=True)
+    body = Column(String(2048), nullable=False)
     is_spoiler = Column(Boolean, default=False)
     edited_at = Column(DateTime, nullable=True)
     deleted_at = Column(DateTime, nullable=True)

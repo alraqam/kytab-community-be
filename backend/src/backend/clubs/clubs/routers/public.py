@@ -86,22 +86,6 @@ class ClubRouter:
         """Archives a club."""
         await self.manager.archive_club(club, self.user)
 
-    @router.get(
-        "/public",
-        summary="getting all clubs",
-        response_model=list[GetClub],
-        tags=["club"],
-        status_code=status.HTTP_200_OK,
-        responses=error_responses(401),
-    )
-    async def get_clubs_list(
-            self,
-            filters: ClubPublicFilter = FilterDepends(ClubPublicFilter)
-    ):
-        """Lists non-secret, non-archived clubs, optionally filtered and sorted."""
-        result = await self.manager.get_clubs_list(filters)
-        return [to_get_club(club, self.storage.presigned_url(club.cover)) for club in result]
-
     @router.put(
         "/{club_id}/transfer",
         summary="transferring club ownership",
@@ -139,3 +123,20 @@ class ClubRouter:
         by invited users, members, and platform staff.
         """
         return await self.manager.get_club_preview(self.user, club)
+
+
+@router.get(
+    "/public",
+    summary="getting all clubs",
+    response_model=list[GetClub],
+    tags=["club"],
+    status_code=status.HTTP_200_OK,
+)
+async def get_clubs_list(
+        filters: ClubPublicFilter = FilterDepends(ClubPublicFilter),
+        manager: ClubManager = Depends(get_club_manager),
+        storage: StorageService = Depends(get_storage_service),
+):
+    """Lists non-secret, non-archived clubs, optionally filtered and sorted. Open to guests (no login)."""
+    result = await manager.get_clubs_list(filters)
+    return [to_get_club(club, storage.presigned_url(club.cover)) for club in result]

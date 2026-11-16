@@ -91,7 +91,8 @@ class UserRepository:
             username: str,
             email: str,
             hashed_password: str,
-            role: str = "user"
+            role: str = "user",
+            has_password: bool = True,
     ) -> User:
         """Creates and persists a new user record.
 
@@ -100,6 +101,7 @@ class UserRepository:
             email: User's email address.
             hashed_password: Pre-hashed password string.
             role: User role; defaults to 'user'.
+            has_password: Whether the user chose the password; False for OAuth sign-ups.
 
         Returns:
             Newly created User instance.
@@ -109,6 +111,7 @@ class UserRepository:
             email=email,
             hashed_password=hashed_password,
             role=role,
+            has_password=has_password,
         ).returning(User)
         result = await self.session.execute(stmt)
         await self.session.flush()
@@ -136,13 +139,14 @@ class UserRepository:
             user: User,
             password_hash: str
     ) -> None:
-        """Sets a new hashed password on the user and flushes the session.
+        """Sets a new hashed password on the user, marks that the user has one, and flushes the session.
 
         Args:
             user: User instance to update.
             password_hash: New pre-hashed password string.
         """
         user.hashed_password = password_hash
+        user.has_password = True
         self.session.add(user)
         await self.session.flush()
 

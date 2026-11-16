@@ -1,10 +1,10 @@
 from dataclasses import dataclass
 
-from sqlalchemy import and_, select, func
+from sqlalchemy import and_, select, func, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.clubs.clubs.filters.club import ClubFilter, ClubPublicFilter
-from src.backend.clubs.clubs.models.club import Club
+from src.backend.clubs.clubs.models.club import Club, ClubGenre
 from src.backend.clubs.clubs.schemas.club import ClubTypes
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.auth.schemas.auth import UserRoleEnum
@@ -53,8 +53,11 @@ class ClubRepository:
             description: str | None = None,
             club_type: str | None = None,
             cover: str | None = None,
+            cover_tone: int | None = None,
             language: str | None = None,
             member_cap: int | None = None,
+            join_question: str | None = None,
+            members_can_invite: bool | None = None,
     ) -> None:
         """Updates the given fields of a club, skipping unset ones.
 
@@ -64,20 +67,43 @@ class ClubRepository:
             description: New description, or None to leave unchanged.
             club_type: New club type, or None to leave unchanged.
             cover: New cover URL, or None to leave unchanged.
+            cover_tone: New cover gradient index, or None to leave unchanged.
             language: New language, or None to leave unchanged.
             member_cap: New member cap, or None to leave unchanged.
+            join_question: New join question, "" to remove it, or None to leave unchanged.
+            members_can_invite: Whether regular members may invite, or None to leave unchanged.
         """
         updates = {
             "name": name,
             "description": description,
             "club_type": club_type,
             "cover": cover,
+            "cover_tone": cover_tone,
             "language": language,
             "member_cap": member_cap,
+            "members_can_invite": members_can_invite,
         }
         for field, value in updates.items():
             if value is not None:
                 setattr(club, field, value)
+        if join_question is not None:
+            club.join_question = join_question.strip() or None
+        await self.session.flush()
+
+    async def set_genres(
+            self,
+            club: Club,
+            genre_ids: list[int],
+    ) -> None:
+        """Replaces all genres of a club.
+
+        Args:
+            club: Club instance to update.
+            genre_ids: IDs of the genres the club should have; an empty list clears them.
+        """
+        await self.session.execute(delete(ClubGenre).where(ClubGenre.club_id == club.id))
+        for genre_id in set(genre_ids):
+            self.session.add(ClubGenre(club_id=club.id, genre_id=genre_id))
         await self.session.flush()
 
     async def update_status(
