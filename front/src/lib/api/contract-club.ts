@@ -66,7 +66,7 @@ export interface SessionsApi {
   createPrompt(clubId: number, sessionId: number, milestoneId: number, text: string): Promise<GetDiscussionPrompt>;
   updatePrompt(clubId: number, sessionId: number, milestoneId: number, promptId: number, text: string): Promise<void>;
   deletePrompt(clubId: number, sessionId: number, milestoneId: number, promptId: number): Promise<void>;
-  /** Page the user reached in their personal reading of a work, for "Sinxronlash". [pending backend] */
+  /** Page the user reached in their personal reading of a work, for "Sinxronlash" (null when unknown). */
   personalPage(workId: number): Promise<number | null>;
 }
 

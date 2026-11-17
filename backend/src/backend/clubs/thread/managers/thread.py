@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, can_view_club
+from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, can_view_club, is_club_member
 from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.core.storage import StorageService
 from src.backend.clubs.clubs.models.club import Club
@@ -39,7 +39,7 @@ class ThreadManager:
         """Creates a new thread scoped to a reading session milestone.
 
         Args:
-            user: User creating the thread; must be a club owner or moderator.
+            user: User creating the thread; any club member may.
             club: Club the thread belongs to.
             reading_session: Reading session the milestone belongs to.
             milestone: Milestone the thread is scoped to.
@@ -49,9 +49,10 @@ class ThreadManager:
             Newly created Thread instance.
 
         Raises:
-            IsNotClubOwnerError: When the user is not a club owner or moderator.
+            NotClubMemberError: When the user is not a member of a public club.
+            ClubAccessDeniedError: When the user is not a member of a private or secret club.
         """
-        is_owner_or_moderator(club, user.id)
+        await is_club_member(club, user, self.session)
 
         response = await self.thread_repo.create_thread(
             club_id=club.id,
@@ -74,7 +75,7 @@ class ThreadManager:
         """Creates a new club-general thread, not scoped to any reading session.
 
         Args:
-            user: User creating the thread; must be a club owner or moderator.
+            user: User creating the thread; any club member may.
             club: Club the thread belongs to.
             request: CreateThread payload with the thread title.
 
@@ -82,9 +83,10 @@ class ThreadManager:
             Newly created Thread instance.
 
         Raises:
-            IsNotClubOwnerError: When the user is not a club owner or moderator.
+            NotClubMemberError: When the user is not a member of a public club.
+            ClubAccessDeniedError: When the user is not a member of a private or secret club.
         """
-        is_owner_or_moderator(club, user.id)
+        await is_club_member(club, user, self.session)
 
         response = await self.thread_repo.create_thread(
             club_id=club.id,

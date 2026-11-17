@@ -22,7 +22,6 @@ class ReviewCommentRouter:
     """CBV router for review comments: create, update, delete, and retrieval."""
 
     comment_manager: ReviewCommentManager = Depends(get_review_comment_manager)
-    user: User = Depends(get_current_user)
     review: Review = Depends(get_review_or_404)
     work: Work = Depends(get_work_or_404)
 
@@ -35,10 +34,11 @@ class ReviewCommentRouter:
     )
     async def create_comment(
             self,
-            request: CreateReviewComment
+            request: CreateReviewComment,
+            user: User = Depends(get_current_user),
     ):
         """Creates a comment on the review."""
-        result = await self.comment_manager.create_comment(self.user, self.review, request)
+        result = await self.comment_manager.create_comment(user, self.review, request)
         return result
 
     @router.put(
@@ -51,9 +51,10 @@ class ReviewCommentRouter:
             self,
             request: UpdateReviewComment,
             comment: ReviewComment = Depends(get_review_comment_or_404),
+            user: User = Depends(get_current_user),
     ):
         """Updates a review comment's text."""
-        await self.comment_manager.update_comment(self.user, comment, request)
+        await self.comment_manager.update_comment(user, comment, request)
 
     @router.delete(
         "/{comment_id}",
@@ -64,9 +65,10 @@ class ReviewCommentRouter:
     async def delete_comment(
             self,
             comment: ReviewComment = Depends(get_review_comment_or_404),
+            user: User = Depends(get_current_user),
     ):
         """Deletes a review comment."""
-        await self.comment_manager.delete_comment(self.user, comment)
+        await self.comment_manager.delete_comment(user, comment)
 
     @router.get(
         "/",

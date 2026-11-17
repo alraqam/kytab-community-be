@@ -3,7 +3,7 @@ from fastapi_filter import FilterDepends
 from fastapi_utils.cbv import cbv
 
 from src.backend.catalog.books.dependencies.work import get_work_or_404
-from src.backend.identity.auth.dependencies.auth import get_current_user
+from src.backend.identity.auth.dependencies.auth import get_current_user, get_current_user_or_none
 from src.backend.identity.auth.models.auth import User
 from src.backend.catalog.books.models.book import Work
 from src.backend.library.reviews.dependencies.review import get_review_manager, get_review_or_404
@@ -22,7 +22,7 @@ class ReviewRouter:
     """CBV router for book reviews: create, update, delete, and retrieval."""
 
     manager: ReviewManager = Depends(get_review_manager)
-    user: User = Depends(get_current_user)
+    viewer: User | None = Depends(get_current_user_or_none)
     work: Work = Depends(get_work_or_404)
 
     @router.post(
@@ -36,9 +36,10 @@ class ReviewRouter:
     async def create_review(
             self,
             request: CreateReview,
+            user: User = Depends(get_current_user),
     ):
         """Creates a new review for the book."""
-        result = await self.manager.create_review(self.user, self.work, request)
+        result = await self.manager.create_review(user, self.work, request)
         return result
 
     @router.put(
@@ -51,10 +52,11 @@ class ReviewRouter:
     async def update_review(
             self,
             request: UpdateReview,
-            review: Review = Depends(get_review_or_404)
+            review: Review = Depends(get_review_or_404),
+            user: User = Depends(get_current_user),
     ):
         """Updates a review's rating, text, and/or spoiler flag."""
-        await self.manager.update_review(self.user, review, request)
+        await self.manager.update_review(user, review, request)
 
     @router.delete(
         "/{review_id}",
@@ -65,10 +67,11 @@ class ReviewRouter:
     )
     async def delete_review(
             self,
-            review: Review = Depends(get_review_or_404)
+            review: Review = Depends(get_review_or_404),
+            user: User = Depends(get_current_user),
     ):
         """Deletes a review."""
-        await self.manager.delete_review(self.user, review)
+        await self.manager.delete_review(user, review)
 
     @router.get(
         "/",
@@ -82,8 +85,8 @@ class ReviewRouter:
             self,
             filters: ReviewFilter = FilterDepends(ReviewFilter)
     ):
-        """Lists reviews for the book, optionally filtered and sorted."""
-        result = await self.manager.get_work_reviews(filters, self.work)
+        """Lists reviews for the book, optionally filtered and sorted. Open to guests."""
+        result = await self.manager.get_work_reviews(filters, self.work, self.viewer)
         return result
 
     @router.get(

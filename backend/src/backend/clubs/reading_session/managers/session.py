@@ -14,6 +14,9 @@ from src.backend.clubs.reading_session.schemas.reading_session import CreateRead
 from src.backend.identity.auth.models.auth import User
 
 
+# A club reads one book at a time.
+MAX_ACTIVE_SESSIONS = 1
+
 class ReadingSessionManager:
     """Handles business logic for club reading sessions: creation, completion, deletion, and retrieval."""
 
@@ -45,7 +48,7 @@ class ReadingSessionManager:
             IsNotClubOwnerError: When the user is not the club owner or a moderator.
             WorkNotFoundError: When no work with the given ID exists.
             DateInPastError: When the deadline is not in the future.
-            MaxActiveSessionsError: When the club already has 3 active sessions.
+            MaxActiveSessionsError: When the club already has an active session.
             ActiveSessionError: When an active session for the same work already exists.
         """
         is_owner_or_moderator(club, user.id)
@@ -55,8 +58,8 @@ class ReadingSessionManager:
             raise DateInPastError("Chosen date is in past")
 
         exists = await self.session_repo.get_club_active_sessions(club.id)
-        if len(exists) >= 3:
-            raise MaxActiveSessionsError("Club already has maximum of 3 active sessions")
+        if len(exists) >= MAX_ACTIVE_SESSIONS:
+            raise MaxActiveSessionsError("Club already has an active session")
 
         exists_active_work = await self.session_repo.exists_active_work_session(work_id=work.id)
         if exists_active_work:

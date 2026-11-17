@@ -64,6 +64,10 @@ export interface GetReview {
   rating: number | null;
   text: string | null;
   contains_spoiler: boolean;
+  likes_count?: number;
+  comments_count?: number;
+  /** Always false for guests. */
+  liked_by_me?: boolean;
   created_at: ISODateTime;
   updated_at: ISODateTime | null;
 }

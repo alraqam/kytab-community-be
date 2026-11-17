@@ -20,13 +20,25 @@ export function OverviewPage() {
   const admin = isAdmin(user?.role);
   const users = useQuery(() => api.staff.analytics.users(), []);
   const clubs = useQuery(() => api.staff.analytics.clubs(), []);
-  const complaints = useQuery(() => api.staff.complaints.list({ status: "pending" }), []);
-  const myClubs = useQuery(() => (admin ? api.staff.clubs.list({ is_archived: false }) : api.staff.clubs.assigned()), [admin]);
+  // Counters ask only for the total (size 1).
+  const complaints = useQuery(
+    () =>
+      Promise.all([api.staff.complaints.list({ status: "pending", size: 1 }), api.staff.complaints.list({ status: "pending", is_escalated: true, size: 1 })]).then(
+        ([pending, escalated]) => ({ pending: pending.total_items, escalated: escalated.total_items }),
+      ),
+    [],
+  );
+  const myClubs = useQuery(() => (admin ? Promise.resolve([]) : api.staff.clubs.assigned()), [admin]);
+  // Admins: active clubs without a platform moderator (only the total is needed).
+  const unassignedCount = useQuery(
+    () => (admin ? api.staff.clubs.list({ is_archived: false, platform_manager_id__isnull: true, size: 1 }).then((r) => r.total_items) : Promise.resolve(0)),
+    [admin],
+  );
   const drafts = useQuery(() => api.staff.announcements.list({ is_published: false }), []);
 
   const u = users.data;
   const c = clubs.data;
-  const unassigned = admin ? (myClubs.data ?? []).filter((x) => x.platform_manager_id == null).length : 0;
+  const unassigned = unassignedCount.data ?? 0;
 
   return (
     <>
@@ -37,9 +49,9 @@ export function OverviewPage() {
           href="/admin/shikoyatlar"
           icon={<Flag className="size-4" />}
           tone="danger"
-          value={complaints.data?.length}
+          value={complaints.data?.pending}
           label="ochiq shikoyat"
-          hint={complaints.data?.some((x) => x.is_escalated) ? `${complaints.data.filter((x) => x.is_escalated).length} tasi klublardan yuborilgan` : "Navbatni ko'rish"}
+          hint={complaints.data?.escalated ? `${complaints.data.escalated} tasi klublardan yuborilgan` : "Navbatni ko'rish"}
         />
         <AttentionCard
           href="/admin/klublar"

@@ -19,6 +19,10 @@ from src.backend.catalog.books.schemas.edition import GetEdition
 from src.backend.catalog.books.schemas.genre import GetGenre
 from src.backend.catalog.books.schemas.series import GetSeries
 from src.backend.catalog.books.schemas.work import GetWork
+from src.backend.clubs.clubs.dependencies.club import get_club_discovery_manager
+from src.backend.clubs.clubs.managers.discovery import ClubDiscoveryManager
+from src.backend.clubs.clubs.schemas.club import GetClubReadingWork
+from src.backend.library.shelf.schemas.shelf import GetWorkShelvedCount
 from src.backend.core.responses import error_responses
 
 router = APIRouter(
@@ -35,6 +39,7 @@ class WorkRouter:
     author_manager: AuthorManager = Depends(get_author_manager)
     genre_manager: GenreManager = Depends(get_genre_manager)
     series_manager: SeriesManager = Depends(get_series_manager)
+    discovery_manager: ClubDiscoveryManager = Depends(get_club_discovery_manager)
 
     @router.get(
         "/",
@@ -124,3 +129,33 @@ class WorkRouter:
     ):
         """Returns all series linked to the given work."""
         return await self.series_manager.get_series_for_work(work.id)
+
+    @router.get(
+        "/{work_id}/clubs",
+        summary="getting clubs reading a work now",
+        response_model=list[GetClubReadingWork],
+        tags=["works"],
+        status_code=status.HTTP_200_OK,
+        responses=error_responses(404),
+    )
+    async def get_clubs_reading_work(
+            self,
+            work_id: int,
+    ):
+        """Returns the public and private clubs reading the work now (never secret ones)."""
+        return await self.discovery_manager.get_clubs_reading_work(work_id)
+
+    @router.get(
+        "/{work_id}/shelved-count",
+        summary="getting number of readers who shelved a work",
+        response_model=GetWorkShelvedCount,
+        tags=["works"],
+        status_code=status.HTTP_200_OK,
+        responses=error_responses(404),
+    )
+    async def get_work_shelved_count(
+            self,
+            work_id: int,
+    ):
+        """Returns how many readers have the work on a shelf."""
+        return await self.discovery_manager.get_work_shelved_count(work_id)

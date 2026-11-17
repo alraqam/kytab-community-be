@@ -51,6 +51,7 @@ function Media({ n }: { n: NotificationView }) {
     case "join_approval":
       return <IconBubble tone="success"><Check /></IconBubble>;
     case "discussion_prompt":
+    case "milestone_opened":
       return <IconBubble><MessageSquare /></IconBubble>;
     default:
       return actor ? <Avatar name={actor} size="md" /> : <IconBubble><Bell /></IconBubble>;
@@ -127,10 +128,16 @@ export function NotificationItem({ n, onRead }: Props) {
         {n.category === "poll_opening" ? "Ovoz berish" : "Natijalar"}
       </ButtonLink>
     );
-  } else if (n.category === "discussion_prompt" && clubId != null) {
+  } else if ((n.category === "discussion_prompt" || n.category === "milestone_opened") && clubId != null) {
     actions = (
       <ButtonLink href={paths.discussions(clubId)} size="sm" variant="soft" onClick={read}>
         Muhokamaga o&apos;tish
+      </ButtonLink>
+    );
+  } else if (n.category === "join_request" && clubId != null) {
+    actions = (
+      <ButtonLink href={`${paths.club(clubId)}/azolar`} size="sm" variant="soft" onClick={read}>
+        So&apos;rovlarni ko&apos;rish
       </ButtonLink>
     );
   } else if (n.category === "join_approval" && clubId != null) {

@@ -21,7 +21,7 @@ const ROWS: { key: NotificationRowKey; title: string; text: string; managersOnly
   { key: "invites", title: "Takliflar", text: "Klubga taklif qilinganingizda" },
   { key: "mentions", title: "Eslatib o'tishlar", text: "Kimdir @username yozganda" },
   { key: "replies", title: "Javoblar", text: "Siz ochgan mavzu va fikrlarga" },
-  { key: "milestone_opened", title: "Bosqich ochildi", text: "Siz yetgan bosqich muhokamalari" },
+  { key: "milestone_opened", title: "Yangi bosqich boshlandi", text: "Siz yetgan bosqich muhokamalari" },
   { key: "milestone_deadline", title: "Bosqich muddati", text: "Muddatdan 3 kun oldin" },
   { key: "events", title: "Uchrashuvlar", text: "Yangi uchrashuv va eslatmalar" },
   { key: "polls", title: "So'rovnomalar", text: "Ochilganda va natija chiqqanda" },

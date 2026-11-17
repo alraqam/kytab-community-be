@@ -84,29 +84,29 @@ export interface Api {
   clubs: {
     listPublic(): Promise<GetClub[]>;
     preview(clubId: number): Promise<GetClubPreview>;
-    /** Catalog search with filters, sort and pagination. [pending backend: most filters] */
+    /** Catalog search with filters, sort and pagination (GET /clubs/discover). */
     discover(params: ClubDiscoveryParams): Promise<ClubDiscoveryResult>;
     /** One club as a card. 404 for secret clubs the user is not in. */
     get(clubId: number): Promise<ClubCard>;
     create(body: CreateClub): Promise<GetClub>;
     update(clubId: number, body: UpdateClub): Promise<void>;
     uploadCover(clubId: number, file: File): Promise<void>;
-    /** [pending backend] */
+    /** Replaces the club's genres. */
     setGenres(clubId: number, genreIds: number[]): Promise<void>;
-    /** Gradient 1–8 for the club mark when there is no image. [pending backend] */
+    /** Gradient 1–8 for the club mark when there is no image. */
     setCoverTone(clubId: number, tone: number): Promise<void>;
     /** Join an open club. */
     join(clubId: number): Promise<GetMembership>;
-    /** Ask to join a closed club. `answer` replies to the join question. [answer: pending backend] */
+    /** Ask to join a closed club. `answer` replies to the join question. */
     requestJoin(clubId: number, answer?: string): Promise<GetJoinRequest>;
-    /** Member, pending request, or none. [pending backend: pending requests] */
+    /** Member, pending request, or none. */
     relation(clubId: number): Promise<ClubRelation>;
-    /** [pending backend] */
+    /** The club's join question, if any. */
     joinSettings(clubId: number): Promise<ClubJoinSettings>;
     myMemberships(): Promise<GetMembership[]>;
     members(clubId: number): Promise<GetMembership[]>;
   };
-  /** Shareable invite links (/davra/t/[code]). [pending backend: all] */
+  /** Shareable invite links (/davra/t/[code]). */
   invites: {
     list(clubId: number): Promise<InviteLink[]>;
     create(clubId: number, body: CreateInviteLink): Promise<InviteLink>;
@@ -137,44 +137,43 @@ export interface Api {
     editions(workId: number): Promise<GetEdition[]>;
   };
   notifications: {
-    /** Newest first. [pending backend: actor and gating fields of NotificationView] */
+    /** Newest first, with actor, stage and a spoiler-safe quote. */
     list(): Promise<NotificationView[]>;
     unreadCount(): Promise<number>;
     markRead(id: number): Promise<void>;
     markAllRead(): Promise<void>;
-    /** Built from /notifications/preferences. [pending backend: quiet hours, digest day/time, 3 rows] */
+    /** Built from /notifications/preferences and /notifications/schedule. */
     settings(): Promise<NotificationSettings>;
     saveSettings(settings: NotificationSettings): Promise<NotificationSettings>;
   };
   feed: {
     /** Followed users' reviews and club joins. */
     home(page?: PageRequest): Promise<PageResult<FeedItemView>>;
-    /** Summaries from the user's clubs. [pending backend] */
+    /** Summaries from the user's clubs. */
     clubActivity(): Promise<ClubActivityItem[]>;
-    /** Home hero and "Mening klublarim". [pending backend: progress, unread counts] */
+    /** Home hero and "Mening klublarim". */
     summary(): Promise<HomeSummary>;
     /** RSVP from a feed event card. */
     rsvp(clubId: number, eventId: number, status: "yes" | "no" | "maybe"): Promise<void>;
   };
   /** Profiles of people and follows (K-Profile). */
   social: {
-    /** "/profil/[handle]": username or numeric id → user id. 404 if unknown. [pending backend: username lookup] */
+    /** "/profil/[handle]": username or numeric id → user id. 404 if unknown. */
     resolveUser(handle: string): Promise<number>;
     /** 403 when the profile is private / followers-only, like GET /profile/{id}. */
     stats(userId: number): Promise<ProfileStats>;
-    /** [pending backend: other users' clubs, reading, finished books, activity] */
+    /** Clubs (no secret ones for others), reading, finished books and activity (joins and finished books). */
     overview(userId: number): Promise<ProfileOverview>;
     followState(userId: number): Promise<FollowState>;
-    /** Public profile: follows at once ("following"). Otherwise sends a request the person approves ("requested"). [pending backend: approval] */
+    /** Public profile: follows at once ("following"). Otherwise sends a request the person approves ("requested"). */
     follow(userId: number): Promise<FollowState>;
-    /** Withdraws a request that is still waiting. [pending backend] */
+    /** Withdraws a request that is still waiting. */
     cancelRequest(userId: number): Promise<void>;
     unfollow(userId: number): Promise<void>;
-    /** Requests to follow the signed-in user, newest first. [pending backend] */
+    /** Requests to follow the signed-in user, newest first. */
     requests(): Promise<FollowRequest[]>;
     approveRequest(requestId: number): Promise<void>;
     declineRequest(requestId: number): Promise<void>;
-    /** [pending backend: lists of other users] */
     followers(userId: number): Promise<FollowUser[]>;
     following(userId: number): Promise<FollowUser[]>;
   };

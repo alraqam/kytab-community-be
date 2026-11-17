@@ -84,6 +84,7 @@ class FeedManager:
                 work_title=review.work_title,
                 rating=review.rating,
                 body=review.text,
+                contains_spoiler=bool(review.contains_spoiler),
             )
             for review in reviews
         ]

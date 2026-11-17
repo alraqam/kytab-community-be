@@ -74,8 +74,9 @@ class ClubJoinRequestManager:
             recipients.append(await self.user_manager.get_user_by_id(membership.user_id))
         await self.notification_manager.notify_many(
             recipients,
-            category=NotificationCategory.general,
+            category=NotificationCategory.join_request,
             title=f"{user.username} requested to join {club.name}",
+            actor_id=user.id,
             object_type=NotificationObjectType.join_request,
             object_id=join_request.id,
             club_id=club.id,

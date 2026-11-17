@@ -243,7 +243,7 @@ function EventView({ eventId }: { eventId: number }) {
   );
 }
 
-/** Personal reminder ("Qachon eslatay?"). [pending backend] */
+/** Personal reminder ("Qachon eslatay?"). */
 function ReminderCard({ eventId }: { eventId: number }) {
   const room = useClubRoom();
   const toast = useToast();

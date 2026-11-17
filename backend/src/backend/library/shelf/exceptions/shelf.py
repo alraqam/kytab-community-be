@@ -24,3 +24,6 @@ class WorkAlreadyInShelfError(Conflict):
 
 class ShelfItemNotInShelfError(NotFound):
     """Raised when the shelf item does not belong to the specified shelf."""
+
+class NotStatusShelfError(BadRequest):
+    """Raised when moving a shelf item between shelves that are not both status (default) shelves."""

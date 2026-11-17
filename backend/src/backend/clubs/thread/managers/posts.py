@@ -60,7 +60,36 @@ class PostManager:
                 mentioned,
                 category=NotificationCategory.mention,
                 title=f"{user.username} mentioned you in {club.name}",
+                actor_id=user.id,
                 body=post.title,
+                object_type=NotificationObjectType.post,
+                object_id=post.id,
+                club_id=club.id,
+            )
+
+    async def _notify_reply(
+            self,
+            user: User,
+            club: Club,
+            parent: Post,
+            post: Post,
+    ) -> None:
+        """Tells a post's author that someone replied. The reply text is not copied into the
+        notification; the list adds a quote only for readers who reached the post's stage.
+
+        Args:
+            user: Author of the reply.
+            club: Club the thread belongs to.
+            parent: Post being replied to.
+            post: The new reply.
+        """
+        author = await self.user_manager.get_user_by_id(parent.author_id)
+        if author:
+            await self.notification_manager.notify(
+                author,
+                category=NotificationCategory.reply,
+                title=f"{user.username} replied to you in {club.name}",
+                actor_id=user.id,
                 object_type=NotificationObjectType.post,
                 object_id=post.id,
                 club_id=club.id,
@@ -96,6 +125,7 @@ class PostManager:
         if thread.is_locked:
             raise LockedThreadError("Thread is locked")
 
+        parent = None
         if request.parent_post_id:
             parent = await self.post_repo.get_post_by_id(request.parent_post_id)
             if not parent:
@@ -113,6 +143,8 @@ class PostManager:
 
         if not request.is_spoiler:
             await self._notify_mentions(user, club, response)
+        if parent and parent.author_id and parent.author_id != user.id:
+            await self._notify_reply(user, club, parent, response)
         return await self.post_repo.get_post_by_id(response.id)
 
 

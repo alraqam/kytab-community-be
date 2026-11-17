@@ -7,7 +7,8 @@ from src.backend.identity.auth.dependencies.auth import get_current_user
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.profile.dependencies.profile import get_profile_manager
 from src.backend.identity.profile.managers.profile import ProfileManager
-from src.backend.identity.profile.schemas.profile import UpdateProfile, UpdateProfileVisibility, GetProfile, to_get_profile
+from src.backend.identity.profile.schemas.profile import UpdateProfile, UpdateProfileVisibility, GetProfile, to_get_profile, \
+    GetUserHandle
 from src.backend.identity.users.dependencies.user import get_user_or_404
 from src.backend.core.responses import error_responses
 
@@ -76,6 +77,20 @@ class ProfileRouter:
         """Fetches the current user's own profile."""
         result = await self.manager.get_profile_by_user(self.user)
         return to_get_profile(result, self.storage.presigned_url(result.avatar))
+
+    @router.get(
+        "/username/{username}",
+        summary="getting user id by username",
+        response_model=GetUserHandle,
+        status_code=status.HTTP_200_OK,
+        responses=error_responses(401, 404),
+    )
+    async def get_user_by_username(
+            self,
+            username: str,
+    ):
+        """Resolves a username to a user ID, so profiles can be linked by username."""
+        return await self.manager.get_user_handle(username)
 
     @router.get(
         "/{user_id}",

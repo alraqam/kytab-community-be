@@ -8,6 +8,7 @@ import type { PlatformApi, StaffApi } from "@/lib/api/contract-staff";
 import { ApiError } from "@/lib/api/http";
 import type {
   AuditLogAction,
+  PageResult,
   ComplaintTarget,
   GetAdminClub,
   GetAdminUser,
@@ -327,6 +328,12 @@ function audit(actor: MockAccount, action: AuditLogAction, object_type: string, 
 
 const notFound = (what: string) => new ApiError(404, `${what} not found`);
 const includes = (text: string | null | undefined, needle: string) => !!text && text.toLowerCase().includes(needle);
+
+/** One page of an already filtered list, like the backend PageResult. */
+function pageOf<T>(list: T[], { page = 1, size = 50 }: { page?: number; size?: number }): PageResult<T> {
+  const totalPages = list.length ? Math.ceil(list.length / size) : 0;
+  return { items: list.slice((page - 1) * size, page * size), page, size, total_items: list.length, total_pages: totalPages, has_next_page: page < totalPages };
+}
 
 /* ---------- complaints (platform list = own seed + club complaints) ---------- */
 
@@ -684,15 +691,18 @@ export const mockStaffApi: StaffApi = {
     list: (filter = {}) =>
       as("staff", () => {
         const needle = filter.q?.trim().toLowerCase() ?? "";
-        return allComplaints().filter(
+        const list = allComplaints().filter(
           (c) =>
             (!filter.status || c.status === filter.status) &&
+            (!filter.status__in?.length || filter.status__in.includes(c.status)) &&
+            (!filter.created_at__gte || c.created_at >= filter.created_at__gte) &&
             (!filter.object_type || c.object_type === filter.object_type) &&
             (!filter.category || c.category === filter.category) &&
             (filter.is_escalated === undefined || c.is_escalated === filter.is_escalated) &&
             (filter.club_id === undefined || clubOfComplaint(c) === filter.club_id) &&
             (!needle || String(c.id) === needle || String(c.object_id) === needle || includes(c.comment, needle) || includes(c.reporter_username, needle)),
         );
+        return pageOf(list, filter);
       }),
     target: (c) => as("staff", () => targetOf(c)),
     resolve: (id) =>
@@ -750,7 +760,7 @@ export const mockStaffApi: StaffApi = {
     list: (filter = {}) =>
       as("staff", () => {
         const needle = filter.q?.trim().toLowerCase().replace(/^@/, "") ?? "";
-        return allUsers()
+        const list = allUsers()
           .filter(
             (u) =>
               (!filter.role || u.role === filter.role) &&
@@ -759,6 +769,7 @@ export const mockStaffApi: StaffApi = {
               (!needle || String(u.id) === needle || includes(u.username, needle) || includes(u.email, needle)),
           )
           .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+        return pageOf(list, filter);
       }),
     get: (id) =>
       as("staff", () => {
@@ -792,15 +803,17 @@ export const mockStaffApi: StaffApi = {
     list: (filter = {}) =>
       as("staff", (actor) => {
         const needle = filter.q?.trim().toLowerCase() ?? "";
-        return clubsFor(actor)
+        const list = clubsFor(actor)
           .filter(
             (c) =>
               (!filter.club_type || c.club_type === filter.club_type) &&
               (filter.is_archived === undefined || c.is_archived === filter.is_archived) &&
               (filter.platform_manager_id === undefined || c.platform_manager_id === filter.platform_manager_id) &&
+              (filter.platform_manager_id__isnull === undefined || (c.platform_manager_id == null) === filter.platform_manager_id__isnull) &&
               (!needle || includes(c.name, needle) || includes(c.description, needle)),
           )
           .sort((a, b) => b.created_at.localeCompare(a.created_at));
+        return pageOf(list, filter);
       }),
     assigned: () => as("staff", (actor) => clubsFor(actor).filter((c) => c.platform_manager_id === actor.id && !c.is_archived)),
     get: (id) => as("staff", (actor) => managedClub(actor, id)),
@@ -1015,7 +1028,7 @@ export const mockStaffApi: StaffApi = {
               (filter.object_id === undefined || e.object_id === filter.object_id),
           )
           .sort((a, b) => b.created_at.localeCompare(a.created_at)),
-      ),
+      ).then((list) => pageOf(list, filter)),
   },
 };
 

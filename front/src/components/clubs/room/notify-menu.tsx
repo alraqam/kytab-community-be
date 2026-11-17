@@ -12,7 +12,7 @@ const LEVELS: { value: ClubNotifyLevel; short: string; label: string }[] = [
   { value: "important", short: "muhimlari", label: "Faqat muhimlari (uchrashuv, so'rovnoma)" },
 ];
 
-/** "Xabarlar: haftalik" on the club hero: the member's notification level for this club. [pending backend] */
+/** "Xabarlar: haftalik" on the club hero: the member's notification level for this club. */
 export function NotifyMenu({ clubId }: { clubId: number }) {
   const toast = useToast();
   const level = useQuery(() => api.clubAdmin.notifyLevel(clubId), [clubId]);

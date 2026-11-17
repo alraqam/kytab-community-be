@@ -64,3 +64,23 @@ ReviewComment.username = column_property(
 ReviewLike.username = column_property(
     select(User.username).where(User.id == ReviewLike.user_id).correlate_except(User).scalar_subquery()
 )
+
+Review.comments_count = column_property(
+    select(func.count(ReviewComment.id))
+    .where(ReviewComment.review_id == Review.id)
+    .correlate_except(ReviewComment)
+    .scalar_subquery()
+)
+
+Work.average_rating = column_property(
+    select(func.avg(Review.rating))
+    .where(Review.work_id == Work.id)
+    .correlate_except(Review)
+    .scalar_subquery()
+)
+Work.ratings_count = column_property(
+    select(func.count(Review.id))
+    .where(Review.work_id == Work.id, Review.rating.is_not(None))
+    .correlate_except(Review)
+    .scalar_subquery()
+)

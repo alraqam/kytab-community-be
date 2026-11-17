@@ -1,7 +1,6 @@
 /**
  * Club room (phases 3–5): shapes the screens need on top of the backend
- * schemas. Backend mirrors are marked with their schema name; the rest are
- * [pending backend] and served by the mock adapter in both modes.
+ * schemas. Backend mirrors are marked with their schema name.
  */
 import type { GetJoinRequest } from "./clubs";
 import type { ISODateTime } from "./common";
@@ -24,7 +23,7 @@ export interface CreateThreadTarget {
 
 /* ---------- polls ---------- */
 
-/** Poll title and description. [pending backend] */
+/** Poll title and description. */
 export interface PollDetails {
   poll_id: number;
   title: string;

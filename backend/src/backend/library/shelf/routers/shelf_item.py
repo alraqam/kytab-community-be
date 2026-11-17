@@ -7,7 +7,7 @@ from src.backend.identity.auth.models.auth import User
 from src.backend.library.shelf.dependencies.shelf import get_shelf_item_manager, get_shelf_item_or_404, get_shelf_or_404
 from src.backend.library.shelf.managers.shelf_item import ShelfItemManager
 from src.backend.library.shelf.models.shelf import ShelfItem, Shelf
-from src.backend.library.shelf.schemas.shelf import GetShelfItem, CreateShelfItem, UpdateShelfItemEdition
+from src.backend.library.shelf.schemas.shelf import GetShelfItem, CreateShelfItem, UpdateShelfItemEdition, MoveShelfItem
 from src.backend.core.responses import error_responses
 
 router = APIRouter(
@@ -52,6 +52,23 @@ class ShelfItemRouter:
     ):
         """Sets the shelf item's preferred edition of its work."""
         await self.shelf_item_manager.update_edition(self.user, self.shelf, shelf_item, request)
+
+    @router.put(
+        "/{shelf_item_id}/move",
+        summary="moving item to another status shelf",
+        response_model=GetShelfItem,
+        tags=["shelf_item"],
+        status_code=status.HTTP_200_OK,
+        responses=error_responses(400, 401, 403, 404, 409),
+    )
+    async def move_item(
+            self,
+            request: MoveShelfItem,
+            shelf_item: ShelfItem = Depends(get_shelf_item_or_404),
+    ):
+        """Moves the item to another status shelf, keeping its reading periods and logs."""
+        result = await self.shelf_item_manager.move_to_status_shelf(self.user, self.shelf, shelf_item, request)
+        return result
 
     @router.delete(
         "/{shelf_item_id}",

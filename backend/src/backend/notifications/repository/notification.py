@@ -23,6 +23,7 @@ class NotificationRepository:
             object_type: str | None = None,
             object_id: int | None = None,
             club_id: int | None = None,
+            actor_id: int | None = None,
     ) -> Notification:
         """Inserts a new unread notification.
 
@@ -34,11 +35,13 @@ class NotificationRepository:
             object_type: Optional type of the entity the notification references.
             object_id: Optional ID of the entity the notification references.
             club_id: Optional ID of the club the notification is scoped to.
+            actor_id: Optional ID of the user whose action caused the notification.
 
         Returns:
             Newly created Notification instance.
         """
         result = Notification(
+            actor_id=actor_id,
             user_id=user_id,
             club_id=club_id,
             category=category,

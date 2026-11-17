@@ -74,6 +74,7 @@ class EventRSVPManager:
                 creator,
                 category=NotificationCategory.general,
                 title=f"{user.username} RSVP'd {request.status} to {event.title}",
+                actor_id=user.id,
                 object_type=NotificationObjectType.event,
                 object_id=event.id,
                 club_id=club.id,

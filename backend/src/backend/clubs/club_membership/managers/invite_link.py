@@ -11,7 +11,8 @@ from src.backend.clubs.club_membership.models.membership import ClubInviteLink
 from src.backend.clubs.club_membership.permissions.membership import can_invite, get_user_role_in_club
 from src.backend.clubs.club_membership.repository.invite_link import ClubInviteLinkRepository
 from src.backend.clubs.club_membership.schemas.membership import CreateInviteLink, UseInviteLink, \
-    InviteLinkStatus, InviteLinkResult, SendJoinRequest, MemberRole, GetInviteLanding, to_get_invite_link
+    InviteLinkStatus, InviteLinkResult, SendJoinRequest, MemberRole, GetInviteLanding, GetInviteLinkResult, \
+    to_get_invite_link
 from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.clubs.clubs.models.club import Club
 from src.backend.clubs.clubs.schemas.club import ClubTypes, ClubCurrentBook, to_get_club
@@ -212,7 +213,7 @@ class ClubInviteLinkManager:
             user: User,
             code: str,
             request: UseInviteLink
-    ) -> InviteLinkResult:
+    ) -> GetInviteLinkResult:
         """Joins a club through an invite link.
 
         Public and secret clubs are joined directly; for private clubs a join request
@@ -224,7 +225,7 @@ class ClubInviteLinkManager:
             request: UseInviteLink payload with an optional join-question answer.
 
         Returns:
-            InviteLinkResult.member when the user joined, InviteLinkResult.pending when a request was sent.
+            GetInviteLinkResult: "member" when the user joined, "pending" when a request was sent.
 
         Raises:
             InviteLinkNotFoundError: When no link matches the code, or its club is archived.
@@ -253,4 +254,4 @@ class ClubInviteLinkManager:
 
         await self.link_repo.increment_uses(link)
         await self.session.commit()
-        return result
+        return GetInviteLinkResult(result=result)

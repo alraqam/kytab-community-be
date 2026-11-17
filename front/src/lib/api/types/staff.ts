@@ -4,7 +4,7 @@
  */
 import type { UserRole } from "./auth";
 import type { ClubType, GetClub } from "./clubs";
-import type { ISODateTime } from "./common";
+import type { ISODateTime, PageRequest } from "./common";
 import type { GetLibrarianSubmission } from "./books";
 import type { ComplaintCategory, ComplaintObjectType, ComplaintStatus } from "./club-room";
 
@@ -83,19 +83,24 @@ export interface GetComplaint {
   resolved_at: ISODateTime | null;
 }
 
-export interface ComplaintFilter {
+export interface ComplaintFilter extends PageRequest {
   q?: string;
   object_type?: ComplaintObjectType;
   category?: ComplaintCategory;
   status?: ComplaintStatus;
+  /** Any of these statuses (sent comma-separated). */
+  status__in?: ComplaintStatus[];
   is_escalated?: boolean;
-  /** Complaints about this club or posts in its threads. [pending backend: applied on the client] */
+  /** Filed at or after this moment. */
+  created_at__gte?: ISODateTime;
+  /** Complaints about this club or posts in its threads. */
   club_id?: number;
 }
 
 /* ---------- admin: users and clubs ---------- */
 
-export interface UserFilter {
+export interface UserFilter extends PageRequest {
+  /** Username or email; a numeric id is matched exactly. */
   q?: string;
   /** Exact match on the backend. */
   username?: string;
@@ -109,11 +114,13 @@ export interface GetAdminClub extends GetClub {
   platform_manager_username: string | null;
 }
 
-export interface ClubFilter {
+export interface ClubFilter extends PageRequest {
   q?: string;
   club_type?: ClubType;
   is_archived?: boolean;
   platform_manager_id?: number;
+  /** true = clubs without a platform moderator. */
+  platform_manager_id__isnull?: boolean;
 }
 
 export interface GetPlatformManagerLoad {
@@ -254,7 +261,7 @@ export interface GetAuditLog {
   created_at: ISODateTime;
 }
 
-export interface AuditLogFilter {
+export interface AuditLogFilter extends PageRequest {
   actor_id?: number;
   action?: AuditLogAction;
   object_type?: string;

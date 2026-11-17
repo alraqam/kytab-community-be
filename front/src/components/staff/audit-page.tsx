@@ -3,12 +3,12 @@
 import { ScrollText } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Avatar, Card, EmptyState } from "@/components/ui";
+import { Avatar, Card, EmptyState, Pagination } from "@/components/ui";
 import { api, type AuditLogAction, type GetAuditLog } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
 import { formatDateShort, formatTime } from "@/lib/format";
 import { AUDIT_ACTION_LABEL, AUDIT_OBJECT_LABEL } from "@/lib/staff/labels";
-import { FilterRow, FilterSelect, ListSkeleton, LoadError, StaffHeading } from "./staff-ui";
+import { FilterRow, FilterSelect, ListSkeleton, LoadError, PAGE_SIZE, usePageFor, StaffHeading } from "./staff-ui";
 import { RequireRole } from "./staff-shell";
 
 /** Audit log (admin only): every staff action with who, what and when (our design). */
@@ -30,15 +30,23 @@ function Audit() {
   const [action, setAction] = useState<AuditLogAction | "">("");
   const [objectType, setObjectType] = useState("");
   const [actor, setActor] = useState("");
+  const [page, setPage] = usePageFor([action, objectType, actor].join("|"));
   const log = useQuery(
-    () => api.staff.audit.list({ action: action || undefined, object_type: objectType || undefined, actor_id: actor ? Number(actor) : undefined }),
-    [action, objectType, actor],
+    () => api.staff.audit.list({ action: action || undefined, object_type: objectType || undefined, actor_id: actor ? Number(actor) : undefined, page, size: PAGE_SIZE }),
+    [action, objectType, actor, page],
   );
-  const staff = useQuery(() => api.staff.users.list().then((users) => users.filter((u) => u.role === "admin" || u.role === "moderator")), []);
+  const staff = useQuery(
+    () =>
+      Promise.all([api.staff.users.list({ role: "admin", size: 200 }), api.staff.users.list({ role: "moderator", size: 200 })]).then(([admins, moderators]) => [
+        ...admins.items,
+        ...moderators.items,
+      ]),
+    [],
+  );
 
   // Group by day for scanning.
   const groups: { day: string; items: GetAuditLog[] }[] = [];
-  for (const e of log.data ?? []) {
+  for (const e of log.data?.items ?? []) {
     const day = formatDateShort(e.created_at);
     const last = groups.at(-1);
     if (last?.day === day) last.items.push(e);
@@ -116,6 +124,7 @@ function Audit() {
             ))}
           </div>
         )}
+        {log.data && <Pagination className="mt-5" page={log.data.page} totalPages={log.data.total_pages} onChange={setPage} />}
       </div>
     </>
   );

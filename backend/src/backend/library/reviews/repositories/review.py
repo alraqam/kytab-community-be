@@ -4,7 +4,7 @@ from sqlalchemy import select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.library.reviews.filters.review import ReviewFilter
-from src.backend.library.reviews.models.review import Review
+from src.backend.library.reviews.models.review import Review, ReviewLike
 
 
 @dataclass
@@ -193,3 +193,41 @@ class ReviewRepository:
         result = await self.session.execute(stmt)
         review = result.scalar_one_or_none()
         return review
+
+    async def get_user_reviews(
+            self,
+            user_id: int,
+    ) -> list[Review]:
+        """Lists a user's reviews, newest first.
+
+        Args:
+            user_id: ID of the author.
+
+        Returns:
+            List of Review instances.
+        """
+        stmt = select(Review).where(Review.user_id == user_id).order_by(Review.created_at.desc())
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def get_liked_review_ids(
+            self,
+            user_id: int,
+            review_ids: list[int],
+    ) -> set[int]:
+        """Returns which of the given reviews a user liked.
+
+        Args:
+            user_id: ID of the user.
+            review_ids: IDs of the reviews to check.
+
+        Returns:
+            Set of liked review IDs.
+        """
+        if not review_ids:
+            return set()
+        stmt = select(ReviewLike.review_id).where(
+            and_(ReviewLike.user_id == user_id, ReviewLike.review_id.in_(review_ids))
+        )
+        result = await self.session.execute(stmt)
+        return set(result.scalars().all())

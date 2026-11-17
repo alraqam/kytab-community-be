@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { MoreHorizontal, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Card, DropdownMenu, EmptyState, type DropdownItem } from "@/components/ui";
@@ -7,6 +9,16 @@ import { cn } from "@/lib/cn";
 import { staffErrorMessage } from "@/lib/staff/labels";
 
 /** Page title row used by every staff page. */
+/** Rows per page in the staff lists (users, complaints, clubs, audit log). */
+export const PAGE_SIZE = 20;
+
+/** Current page of a staff list; goes back to page 1 whenever `key` (the filters) changes. */
+export function usePageFor(key: string): [number, (page: number) => void] {
+  const [state, setState] = useState({ key, page: 1 });
+  const page = state.key === key ? state.page : 1;
+  return [page, (next: number) => setState({ key, page: next })];
+}
+
 export function StaffHeading({ title, description, action }: { title: string; description?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

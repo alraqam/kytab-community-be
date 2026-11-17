@@ -310,6 +310,15 @@ function setStatus(s: LibraryState, uid: number, workId: number, status: ShelfDe
 
 /* ---------- reviews ---------- */
 
+/** A person's reviews for their profile, newest first. */
+export function reviewsByUser(userId: number): ReviewView[] {
+  const s = db();
+  return s.reviews
+    .filter((r) => r.user_id === userId)
+    .map((r) => reviewView(s, mockAccounts.currentId, r))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
 function reviewView(s: LibraryState, uid: number | null, r: GetReview): ReviewView {
   const likes = s.likes.filter((l) => l.review_id === r.id);
   return {

@@ -53,6 +53,7 @@ class ReviewLikeManager:
                     owner,
                     category=NotificationCategory.general,
                     title=f"{user.username} liked your review",
+                    actor_id=user.id,
                 )
             return await self.like_repo.get_like_by_id(response.id)
         except IntegrityError:

@@ -94,10 +94,10 @@ class AuthManager:
             password: str,
             request
     ) -> Token | TwoFactorRequired:
-        """Authenticates a user by username and password and starts a new session.
+        """Authenticates a user by username or email and password and starts a new session.
 
         Args:
-            username: Username to authenticate.
+            username: Username or email address to authenticate.
             password: Plain-text password to verify.
             request: Incoming Request, used to read the user-agent and client IP for the new session.
 
@@ -110,7 +110,10 @@ class AuthManager:
             UnverifiedUserError: When the user's email has not been verified.
             InactiveUserError: When the user has been suspended.
         """
-        user = await self.user_repo.get_user_by_username(username)
+        if "@" in username:
+            user = await self.user_repo.get_user_by_email(username.strip())
+        else:
+            user = await self.user_repo.get_user_by_username(username.strip().lower())
         if not user:
             raise InvalidUsernameOrPasswordError("Invalid username or password")
 

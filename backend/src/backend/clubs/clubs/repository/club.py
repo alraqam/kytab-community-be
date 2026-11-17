@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.backend.clubs.clubs.filters.club import ClubFilter, ClubPublicFilter
 from src.backend.clubs.clubs.models.club import Club, ClubGenre
 from src.backend.clubs.clubs.schemas.club import ClubTypes
+from src.backend.catalog.books.schemas import PageRequest
+from src.backend.core.pagination import paginate
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.auth.schemas.auth import UserRoleEnum
 
@@ -169,6 +171,29 @@ class ClubRepository:
         result = await self.session.execute(stmt)
         lst = result.scalars().all()
         return lst
+
+    async def get_all_clubs_page(
+            self,
+            filters: ClubFilter,
+            page_request: PageRequest,
+            platform_manager_id: int | None = None,
+    ) -> tuple[list[Club], int]:
+        """Returns one page of clubs, optionally filtered and sorted.
+
+        Args:
+            filters: ClubFilter to apply.
+            page_request: Page number and size.
+            platform_manager_id: Restrict to clubs managed by this platform moderator, or None for all clubs.
+
+        Returns:
+            Tuple of (clubs on the page, total number of matching clubs).
+        """
+        stmt = select(Club)
+        if platform_manager_id is not None:
+            stmt = stmt.where(Club.platform_manager_id == platform_manager_id)
+        stmt = filters.filter(stmt)
+        stmt = filters.sort(stmt)
+        return await paginate(self.session, stmt, page_request)
 
     async def get_club_by_id(
             self,

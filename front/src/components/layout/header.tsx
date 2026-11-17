@@ -237,7 +237,7 @@ function AccountMenu({ onHero }: { onHero: boolean }) {
   const name = displayName || user.username;
   const staff = staffLinks(user.role);
   const items: DropdownItem[] = [
-    { label: "Profilim", icon: <User />, href: paths.profile({ id: user.id, username: user.username }, true) },
+    { label: "Profilim", icon: <User />, href: paths.profile({ id: user.id, username: user.username }) },
     { label: "Javonim", icon: <BookMarked />, href: "/javon" },
     { label: "Sozlamalar", icon: <Settings />, href: "/sozlamalar" },
     ...(staff.length

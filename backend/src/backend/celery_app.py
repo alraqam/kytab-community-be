@@ -48,13 +48,17 @@ celery_app.conf.beat_schedule = {
         "task": "src.backend.tasks.event_reminders.send_personal_event_reminders",
         "schedule": 60.0,
     },
+    "send-milestone-notifications": {
+        "task": "src.backend.tasks.milestones.send_milestone_notifications",
+        "schedule": crontab(hour=4, minute=0),
+    },
     "send-daily-digests": {
         "task": "src.backend.tasks.digests.send_daily_digests",
-        "schedule": crontab(hour=8, minute=0),
+        "schedule": crontab(minute=0),
     },
     "send-weekly-digests": {
         "task": "src.backend.tasks.digests.send_weekly_digests",
-        "schedule": crontab(day_of_week="mon", hour=8, minute=0),
+        "schedule": crontab(minute=0),
     },
 }
 

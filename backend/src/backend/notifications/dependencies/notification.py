@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from src.backend.notifications.managers.notification import NotificationManager
     from src.backend.notifications.managers.preference import NotificationPreferenceManager
     from src.backend.notifications.managers.push_subscription import PushSubscriptionManager
+    from src.backend.notifications.managers.schedule import NotificationScheduleManager
 
 
 async def is_notification_owner(
@@ -125,3 +126,17 @@ async def get_push_subscription_manager(
     """
     from src.backend.notifications.managers.push_subscription import PushSubscriptionManager
     return PushSubscriptionManager(session)
+
+async def get_notification_schedule_manager(
+        session: AsyncSession = Depends(get_db)
+) -> "NotificationScheduleManager":
+    """Builds a NotificationScheduleManager bound to the request-scoped database session.
+
+    Args:
+        session: Database session injected by get_db.
+
+    Returns:
+        NotificationScheduleManager instance.
+    """
+    from src.backend.notifications.managers.schedule import NotificationScheduleManager
+    return NotificationScheduleManager(session)

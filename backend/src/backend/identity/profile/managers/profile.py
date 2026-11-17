@@ -13,7 +13,8 @@ from src.backend.identity.profile.exceptions.profile import ProfileNotFoundError
 from src.backend.identity.profile.models.profile import Profile
 from src.backend.identity.profile.repository.profile import ProfileRepository
 from src.backend.identity.profile.schemas.profile import CreateProfile, ProfileVisibilityEnum, \
-    UpdateProfile, UpdateProfileVisibility
+    UpdateProfile, UpdateProfileVisibility, GetUserHandle
+from src.backend.identity.users.exceptions.user import UserNotFoundError
 from src.backend.identity.users.repository.user import UserRepository
 
 
@@ -66,6 +67,26 @@ class ProfileManager:
         if not profile:
             raise ProfileNotFoundError("Profile not found")
         return profile
+
+    async def get_user_handle(
+            self,
+            username: str
+    ) -> GetUserHandle:
+        """Resolves a username (with or without "@") to the user's ID.
+
+        Args:
+            username: Username to look up.
+
+        Returns:
+            GetUserHandle with the user's ID and username.
+
+        Raises:
+            UserNotFoundError: When no active account has that username.
+        """
+        user = await self.user_repo.get_user_by_username(username.strip().lstrip("@").lower())
+        if not user or user.is_deleted:
+            raise UserNotFoundError("User not found")
+        return GetUserHandle(user_id=user.id, username=user.username)
 
     async def get_profile(
             self,

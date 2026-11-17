@@ -57,3 +57,18 @@ class GetComplaint(BaseModel):
     resolved_by_username: str | None = None
     created_at: datetime
     resolved_at: datetime | None = None
+
+class GetComplaintTarget(BaseModel):
+    """What a complaint points at, for the moderation queue."""
+
+    # Short text of the reported content: post/review/comment body, club description, or @username.
+    excerpt: str | None = None
+    # Author of the content, owner of the club, or the reported user.
+    user_id: int | None = None
+    username: str | None = None
+    club_id: int | None = None
+    club_name: str | None = None
+    # Set for posts: the thread to open.
+    thread_id: int | None = None
+    # Set for reviews and review comments: the book page to open.
+    work_id: int | None = None

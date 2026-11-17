@@ -14,6 +14,7 @@ from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.core.storage import StorageService
 from src.backend.clubs.clubs.models.club import Club
 from src.backend.identity.auth.models.auth import User
+from src.backend.identity.profile.permissions.profile import ensure_profile_visible
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
@@ -244,6 +245,27 @@ class ClubMembershipManager:
         """
         memberships = await self.membership_repo.get_user_memberships(user)
         return memberships
+
+    async def get_other_user_memberships(
+            self,
+            viewer: User,
+            user: User
+    ) -> list[ClubMembership]:
+        """Returns a user's memberships for their profile; secret and archived clubs are left out.
+
+        Args:
+            viewer: User looking at the profile.
+            user: User whose memberships are shown.
+
+        Returns:
+            List of ClubMembership instances.
+
+        Raises:
+            PrivateProfileError: When the profile is private.
+            NotUserFollowerError: When the profile is followers-only and the viewer does not follow the user.
+        """
+        await ensure_profile_visible(viewer, user, self.session)
+        return await self.membership_repo.get_user_listed_memberships(user.id)
 
     async def get_club_owner_moderator(
             self,

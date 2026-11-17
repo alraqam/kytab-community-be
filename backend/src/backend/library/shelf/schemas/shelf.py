@@ -56,6 +56,17 @@ class UpdateShelfItemEdition(BaseModel):
 
     edition_id: int | None = None
 
+class MoveShelfItem(BaseModel):
+    """Request payload for moving a shelf item to another of the user's status shelves."""
+
+    shelf_id: int
+
+class GetWorkShelvedCount(BaseModel):
+    """How many readers have a work on any of their shelves."""
+
+    work_id: int
+    shelved_count: int
+
 class GetShelfItem(BaseModel):
     """Response payload representing an item placed on a shelf."""
 

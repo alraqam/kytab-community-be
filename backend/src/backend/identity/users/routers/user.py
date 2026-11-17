@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from fastapi_filter import FilterDepends
 from fastapi_utils.cbv import cbv
@@ -13,6 +13,7 @@ from src.backend.identity.users.dependencies.user import (
 )
 from src.backend.identity.users.filters.user import UserFilter
 from src.backend.identity.users.managers.user import UserManager
+from src.backend.catalog.books.schemas import PageRequest, PageResult
 from src.backend.identity.users.schemas.user import UpdateUserRole, UpdateUserActivity, GetAdminUser
 from src.backend.trust_safety.audit_log.decorators.audit import audit_action
 from src.backend.trust_safety.audit_log.schemas.audit_log import AuditLogAction
@@ -98,14 +99,15 @@ class UserRouter:
     @router.get(
         "/",
         summary="getting all users",
-        response_model=list[GetAdminUser],
+        response_model=PageResult[GetAdminUser],
         status_code=status.HTTP_200_OK,
         responses=error_responses(401, 403),
     )
     async def get_users(
             self,
-            filters: UserFilter = FilterDepends(UserFilter)
+            filters: UserFilter = FilterDepends(UserFilter),
+            page: int = Query(default=1, ge=1),
+            size: int = Query(default=50, ge=1, le=200),
     ):
-        """Returns all users matching the given filter parameters."""
-        users = await self.manager.get_all_users(filters)
-        return users
+        """Returns one page of users matching the given filter parameters."""
+        return await self.manager.get_all_users(filters, PageRequest(page=page, size=size))

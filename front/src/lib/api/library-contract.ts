@@ -42,9 +42,9 @@ export interface LibraryApi {
     get(workId: number): Promise<BookDetail>;
     /** Books that share a genre with this one. */
     similar(workId: number, limit?: number): Promise<BookListItem[]>;
-    /** "Klublarda hozir o'qilmoqda". [pending backend] */
+    /** "Klublarda hozir o'qilmoqda". */
     readingInClubs(limit?: number): Promise<ClubReadingBook[]>;
-    /** Clubs reading this book now. [pending backend] */
+    /** Clubs reading this book now (no secret ones). */
     clubsReading(workId: number): Promise<ClubReadingWork[]>;
   };
   authors: {

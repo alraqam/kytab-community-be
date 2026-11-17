@@ -44,4 +44,6 @@ export interface FeedItem {
   work_title: string | null;
   rating: number | null;
   body: string | null;
+  /** Review items: the author marked the review as containing spoilers. */
+  contains_spoiler?: boolean;
 }

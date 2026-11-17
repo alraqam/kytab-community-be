@@ -3,7 +3,6 @@
  * build (club, thread, event, poll, book). Kept in one place so the slugs can
  * be adjusted when those routes land.
  */
-import { env } from "@/lib/env";
 
 export const paths = {
   club: (clubId: number) => `/davra/${clubId}`,
@@ -19,14 +18,9 @@ export const paths = {
   notifications: "/bildirishnomalar",
   notificationSettings: "/sozlamalar/bildirishnomalar",
   settings: "/sozlamalar",
-  /**
-   * Profile link. Usernames read better, but the backend cannot look users up
-   * by username yet, so with the real API other people are linked by id.
-   * [pending backend]
-   */
-  profile(user: { id?: number | null; username?: string | null }, isSelf = false) {
-    if (user.username && (env.useMocks || isSelf || user.id == null)) return `/profil/${user.username}`;
-    return `/profil/${user.id ?? ""}`;
+  /** Profile link: by username when known (the backend resolves it), otherwise by id. */
+  profile(user: { id?: number | null; username?: string | null }) {
+    return user.username ? `/profil/${user.username}` : `/profil/${user.id ?? ""}`;
   },
   followers: (handle: string) => `/profil/${handle}/kuzatuvchilar`,
   following: (handle: string) => `/profil/${handle}/kuzatilayotganlar`,

@@ -60,6 +60,7 @@ export interface GetClubPreview {
   member_count: number;
   join_question?: string | null;
   members_can_invite?: boolean;
+  active_this_week?: boolean;
   current_books: ClubCurrentBook[];
 }
 

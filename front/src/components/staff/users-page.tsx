@@ -2,7 +2,7 @@
 
 import { Ban, ExternalLink, ShieldPlus, UserCheck, UserX, Users } from "lucide-react";
 import { useState } from "react";
-import { Avatar, Card, ConfirmModal, EmptyState, RadioCards, Tag, useToast } from "@/components/ui";
+import { Avatar, Card, ConfirmModal, EmptyState, Pagination, RadioCards, Tag, useToast } from "@/components/ui";
 import { api, type GetAdminUser, type UserRole } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
 import { isAdmin, ROLE_LABEL } from "@/lib/auth/roles";
@@ -10,7 +10,8 @@ import { useSession } from "@/lib/auth/session";
 import { formatDateShort } from "@/lib/format";
 import { paths } from "@/lib/social/paths";
 import { ROLE_OPTIONS, staffErrorMessage } from "@/lib/staff/labels";
-import { FilterRow, FilterSearch, FilterSelect, ListSkeleton, LoadError, RowMenu, StaffHeading } from "./staff-ui";
+import { useDebounced } from "@/lib/use-debounced";
+import { FilterRow, FilterSearch, FilterSelect, ListSkeleton, LoadError, PAGE_SIZE, usePageFor, RowMenu, StaffHeading } from "./staff-ui";
 
 type StatusFilter = "" | "active" | "suspended";
 
@@ -36,16 +37,17 @@ export function UsersPage() {
   const [q, setQ] = useState("");
   const [role, setRole] = useState<UserRole | "">("");
   const [status, setStatus] = useState<StatusFilter>("");
+  const search = useDebounced(q.trim());
+  const [page, setPage] = usePageFor([search, role, status].join("|"));
   const users = useQuery(
-    () => api.staff.users.list({ role: role || undefined, is_active: status === "" ? undefined : status === "active" }),
-    [role, status],
+    () => api.staff.users.list({ q: search || undefined, role: role || undefined, is_active: status === "" ? undefined : status === "active", page, size: PAGE_SIZE }),
+    [search, role, status, page],
   );
   const [roleFor, setRoleFor] = useState<GetAdminUser | null>(null);
   const [newRole, setNewRole] = useState<UserRole>("user");
   const [confirm, setConfirm] = useState<{ user: GetAdminUser; kind: "suspend" | "activate" | "delete" } | null>(null);
 
-  const needle = q.trim().toLowerCase().replace(/^@/, "");
-  const list = (users.data ?? []).filter((u) => !needle || String(u.id) === needle || u.username.toLowerCase().includes(needle) || u.email.toLowerCase().includes(needle) || !!u.fullname?.toLowerCase().includes(needle));
+  const list = users.data?.items ?? [];
 
   async function act(fn: () => Promise<void>, done: string) {
     try {
@@ -93,7 +95,7 @@ export function UsersPage() {
           <EmptyState icon={<Users />} title="Hech kim topilmadi" description="Qidiruv yoki filtrlarni o'zgartirib ko'ring." />
         ) : (
           <Card padding="none" className="overflow-hidden">
-            <p className="border-b border-border px-5 py-3 text-[0.8125rem] text-muted">{list.length} ta akkaunt</p>
+            <p className="border-b border-border px-5 py-3 text-[0.8125rem] text-muted">{users.data.total_items} ta akkaunt</p>
             <ul className="divide-y divide-border">
               {list.map((u) => {
                 const self = u.id === me?.id;
@@ -171,6 +173,7 @@ export function UsersPage() {
             </ul>
           </Card>
         )}
+        {users.data && <Pagination className="mt-5" page={users.data.page} totalPages={users.data.total_pages} onChange={setPage} />}
       </div>
 
       <ConfirmModal

@@ -54,6 +54,7 @@ class ReviewCommentManager:
                 owner,
                 category=NotificationCategory.general,
                 title=f"{user.username} commented on your review",
+                actor_id=user.id,
                 object_type=NotificationObjectType.comment,
                 object_id=response.id,
             )

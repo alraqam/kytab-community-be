@@ -17,8 +17,8 @@ import { NotificationItem } from "./notification-item";
 type Tab = "all" | "unread" | "invites" | "mentions" | "events";
 
 const TAB_CATEGORIES: Partial<Record<Tab, NotificationCategory[]>> = {
-  invites: ["club_invite", "join_approval"],
-  mentions: ["mention"],
+  invites: ["club_invite", "join_approval", "join_request"],
+  mentions: ["mention", "reply"],
   events: ["event_reminder"],
 };
 

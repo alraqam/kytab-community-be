@@ -77,6 +77,7 @@ class PostReactionManager:
                 author,
                 category=NotificationCategory.general,
                 title=f"{user.username} reacted {request.emoji} to your post",
+                actor_id=user.id,
                 object_type=NotificationObjectType.post,
                 object_id=post.id,
                 club_id=club.id,

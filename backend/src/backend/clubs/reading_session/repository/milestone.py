@@ -5,7 +5,7 @@ from sqlalchemy import select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.clubs.reading_session.filters.reading_session import MilestoneFilter
-from src.backend.clubs.reading_session.models.reading_session import Milestone
+from src.backend.clubs.reading_session.models.reading_session import Milestone, ReadingSession
 
 
 @dataclass
@@ -157,3 +157,26 @@ class MilestoneRepository:
         milestone = result.scalar_one_or_none()
         return milestone
 
+    async def get_active_milestones_ending_on(
+            self,
+            target_date: date
+    ) -> list[Milestone]:
+        """Lists milestones of active reading sessions whose target date is the given day.
+
+        Args:
+            target_date: Day the milestones end.
+
+        Returns:
+            List of Milestone instances.
+        """
+        stmt = (
+            select(Milestone)
+            .join(ReadingSession, ReadingSession.id == Milestone.session_id)
+            .where(
+                and_(
+                    Milestone.target_date == target_date,
+                    ReadingSession.status == "active",
+                ))
+        )
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())

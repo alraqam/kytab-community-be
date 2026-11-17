@@ -1,7 +1,8 @@
 from datetime import datetime
 from enum import Enum
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 
 class NotificationCategory(str, Enum):
@@ -15,6 +16,9 @@ class NotificationCategory(str, Enum):
     poll_closing = "poll_closing"
     milestone_date_reached = "milestone_date_reached"
     discussion_prompt = "discussion_prompt"
+    reply = "reply"
+    milestone_opened = "milestone_opened"
+    join_request = "join_request"
     general = "general"
 
 class NotificationObjectType(str, Enum):
@@ -53,6 +57,17 @@ class GetNotification(BaseModel):
     object_id: int | None = None
     is_read: bool
     created_at: datetime
+    actor_id: int | None = None
+    actor_username: str | None = None
+    actor_fullname: str | None = None
+    # Stage of the referenced post or milestone, e.g. "3-bosqich".
+    milestone_label: str | None = None
+    # The referenced post is past the viewer's reading progress; quote is then None.
+    locked: bool = False
+    # Start of the referenced post's text, when the viewer may read it.
+    quote: str | None = None
+    # Start time of the referenced event.
+    starts_at: datetime | None = None
 
 class CreateNotificationPreference(BaseModel):
     """Request payload for creating a notification preference for a category, optionally scoped to a club."""
@@ -108,3 +123,48 @@ class GetPushSubscription(BaseModel):
     user_id: int
     endpoint: str
     created_at: datetime
+
+TIME_PATTERN = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
+
+class GetNotificationSchedule(BaseModel):
+    """A user's quiet hours and digest delivery time."""
+
+    timezone: str
+    quiet_hours_enabled: bool
+    # "HH:MM" in the user's time zone; the window may cross midnight (22:00-08:00).
+    quiet_start: str
+    quiet_end: str
+    # 0 = Monday ... 6 = Sunday; used by weekly digests.
+    digest_day: int
+    digest_time: str
+
+class UpdateNotificationSchedule(BaseModel):
+    """Request payload for changing quiet hours and digest delivery time; unset fields keep their value."""
+
+    timezone: str | None = Field(default=None, max_length=64)
+    quiet_hours_enabled: bool | None = None
+    quiet_start: str | None = Field(default=None, pattern=TIME_PATTERN)
+    quiet_end: str | None = Field(default=None, pattern=TIME_PATTERN)
+    digest_day: int | None = Field(default=None, ge=0, le=6)
+    digest_time: str | None = Field(default=None, pattern=TIME_PATTERN)
+
+    @field_validator("timezone")
+    @classmethod
+    def validate_timezone(cls, value: str | None) -> str | None:
+        """Checks that the time zone is a known IANA name, e.g. "Asia/Tashkent".
+
+        Args:
+            value: Time zone name.
+
+        Returns:
+            The time zone name.
+
+        Raises:
+            ValueError: When the time zone is unknown.
+        """
+        if value is not None:
+            try:
+                ZoneInfo(value)
+            except (ZoneInfoNotFoundError, ValueError):
+                raise ValueError("Unknown time zone")
+        return value

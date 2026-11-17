@@ -141,7 +141,7 @@ function ClubItem({ item }: { item: ClubActivityItem }) {
       return (
         <Shell media={<IconBubble><Square /></IconBubble>} meta={meta}>
           <p className={line}>
-            <b className="font-semibold text-ink">{item.milestone_label} ochildi.</b>{" "}
+            <b className="font-semibold text-ink">Yangi bosqich boshlandi: {item.milestone_label}.</b>{" "}
             {item.reached
               ? `Siz u yerga yetdingiz — ${item.thread_count} ta yangi mavzu sizni kutmoqda.`
               : "Siz hali yetmadingiz — muhokamalar spoylersiz yopiq turadi."}

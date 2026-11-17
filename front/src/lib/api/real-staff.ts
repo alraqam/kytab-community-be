@@ -14,7 +14,6 @@ import type {
   GetAuthor,
   ComplaintTarget,
   GetComplaint,
-  GetProfile,
   GetFeatureFlag,
   GetGenre,
   GetLibrarianSubmission,
@@ -23,6 +22,7 @@ import type {
   GetPlatformUserAnalytics,
   GetSeries,
   GetWork,
+  PageResult,
 } from "./types";
 
 type Query = Record<string, string | number | boolean | null | undefined>;
@@ -81,36 +81,36 @@ export const realStaffApi: StaffApi = {
   },
 
   complaints: {
-    async list(filter = {}) {
-      const { q: term, club_id, ...rest } = filter;
-      let list = await request<GetComplaint[]>("/admin/complaint/", { query: { ...rest, order_by: "-created_at" } });
-      // [pending backend] no club filter yet: only complaints about the club itself can be matched
-      // here (posts don't say which club they are in).
-      if (club_id !== undefined) list = list.filter((c) => c.object_type === "club" && c.object_id === club_id);
-      // The backend `q` searches by id only; search the comment and reporter here.
-      const needle = term?.trim().toLowerCase();
-      if (!needle) return list;
-      return list.filter(
-        (c) =>
-          String(c.id) === needle ||
-          String(c.object_id) === needle ||
-          c.comment?.toLowerCase().includes(needle) ||
-          c.reporter_username?.toLowerCase().includes(needle),
-      );
-    },
+    // `q` matches the complaint or object id, the comment and the reporter; `club_id` also
+    // covers posts in the club's threads.
+    list: ({ q, status__in, ...rest } = {}) =>
+      request<PageResult<GetComplaint>>("/admin/complaint/", {
+        query: { ...rest, status__in: status__in?.join(",") || undefined, q: q?.trim() || undefined, order_by: "-created_at" },
+      }),
     async target(c) {
-      const empty: ComplaintTarget = { excerpt: null, user_id: null, username: null, club_id: null, club_name: null, href: null };
-      // [pending backend] posts, reviews and comments can't be read by id; users and clubs can.
-      if (c.object_type === "user") {
-        const p = await request<GetProfile>(`/profile/${c.object_id}`).catch(() => null);
-        return { ...empty, user_id: c.object_id, username: p?.username ?? null, href: `/profil/${c.object_id}` };
-      }
-      if (c.object_type === "club") {
-        const club = await request<GetAdminClub>(`/admin/clubs/${c.object_id}`).catch(() => null);
-        if (!club) return empty;
-        return { ...empty, excerpt: club.description, user_id: club.owner_id, username: club.owner_username, club_id: club.id, club_name: club.name, href: `/davra/${club.id}` };
-      }
-      return empty;
+      const t = await request<{
+        excerpt: string | null;
+        user_id: number | null;
+        username: string | null;
+        club_id: number | null;
+        club_name: string | null;
+        thread_id: number | null;
+        work_id: number | null;
+      }>(`/admin/complaint/${c.id}/target`);
+      const href =
+        c.object_type === "post" && t.club_id && t.thread_id
+          ? `/davra/${t.club_id}/muhokamalar/${t.thread_id}`
+          : c.object_type === "club" && t.club_id
+            ? `/davra/${t.club_id}`
+            : (c.object_type === "review" || c.object_type === "comment") && t.work_id
+              ? `/kitoblar/${t.work_id}`
+              : c.object_type === "user" && t.user_id
+                ? `/profil/${t.username ?? t.user_id}`
+                : null;
+      const { thread_id: _t, work_id: _w, ...rest } = t;
+      void _t;
+      void _w;
+      return { ...rest, href } satisfies ComplaintTarget;
     },
     resolve: (id) => put(`/admin/complaint/${id}/resolve`),
     dismiss: (id) => put(`/admin/complaint/${id}/dismiss`),
@@ -123,11 +123,13 @@ export const realStaffApi: StaffApi = {
   users: {
     async list(filter = {}) {
       const { q: term, ...rest } = filter;
-      const list = await request<GetAdminUser[]>("/admin/users/", { query: { ...rest, order_by: "-created_at" } });
-      // The backend `q` matches the id only; also match username and email here.
       const needle = term?.trim().toLowerCase().replace(/^@/, "");
-      if (!needle) return list;
-      return list.filter((u) => String(u.id) === needle || u.username.toLowerCase().includes(needle) || u.email.toLowerCase().includes(needle));
+      // The backend `q` searches username and email; an id opens that one user.
+      if (needle && /^\d+$/.test(needle)) {
+        const user = await request<GetAdminUser>(`/admin/users/${needle}`).catch(() => null);
+        return { items: user ? [user] : [], page: 1, size: rest.size ?? 50, total_items: user ? 1 : 0, total_pages: user ? 1 : 0, has_next_page: false };
+      }
+      return request<PageResult<GetAdminUser>>("/admin/users/", { query: { ...rest, q: needle || undefined, order_by: "-created_at" } });
     },
     get: (id) => request<GetAdminUser>(`/admin/users/${id}`),
     setRole: (id, role) => put(`/admin/users/${id}/role`, { role }),
@@ -137,7 +139,7 @@ export const realStaffApi: StaffApi = {
 
   clubs: {
     list: (filter = {}) =>
-      request<GetAdminClub[]>("/admin/clubs/", { query: { ...filter, q: filter.q?.trim() || undefined, order_by: "-created_at" } }),
+      request<PageResult<GetAdminClub>>("/admin/clubs/", { query: { ...filter, q: filter.q?.trim() || undefined, order_by: "-created_at" } }),
     assigned: () => request<GetAdminClub[]>("/admin/clubs/assigned"),
     get: (id) => request<GetAdminClub>(`/admin/clubs/${id}`),
     archive: (id) => put(`/admin/clubs/${id}/archive`),
@@ -172,7 +174,7 @@ export const realStaffApi: StaffApi = {
   },
 
   audit: {
-    list: (filter = {}) => request<GetAuditLog[]>("/admin/audit-log/", { query: { ...filter, order_by: "-created_at" } }),
+    list: (filter = {}) => request<PageResult<GetAuditLog>>("/admin/audit-log/", { query: { ...filter, order_by: "-created_at" } }),
   },
 };
 

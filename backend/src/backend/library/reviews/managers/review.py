@@ -8,7 +8,8 @@ from src.backend.library.reviews.exceptions.review import ReviewNotFound, EmptyR
 from src.backend.library.reviews.filters.review import ReviewFilter
 from src.backend.library.reviews.models.review import Review
 from src.backend.library.reviews.repositories.review import ReviewRepository
-from src.backend.library.reviews.schemas.review import CreateReview, UpdateReview
+from src.backend.library.reviews.schemas.review import CreateReview, UpdateReview, GetReview
+from src.backend.identity.profile.permissions.profile import ensure_profile_visible
 
 
 class ReviewManager:
@@ -115,18 +116,64 @@ class ReviewManager:
             self,
             filters: ReviewFilter,
             work: Work,
-    ) -> list[Review]:
-        """Lists reviews for a work matching the given filters.
+            viewer: User | None = None,
+    ) -> list[GetReview]:
+        """Lists reviews for a work matching the given filters, with like and comment counts.
 
         Args:
             filters: ReviewFilter with search, rating, and ordering criteria.
             work: Work to list reviews for.
+            viewer: Signed-in user, for "liked by me"; None for guests.
 
         Returns:
-            List of matching Review instances.
+            List of GetReview payloads.
         """
         result = await self.review_repo.get_work_reviews(work.id, filters)
-        return result
+        return await self.to_review_views(list(result), viewer)
+
+    async def get_user_reviews(
+            self,
+            viewer: User,
+            user: User,
+    ) -> list[GetReview]:
+        """Lists a user's reviews for their profile (or the viewer's own), newest first.
+
+        Args:
+            viewer: User looking at the reviews.
+            user: Author of the reviews.
+
+        Returns:
+            List of GetReview payloads.
+
+        Raises:
+            PrivateProfileError: When the author's profile is private.
+            NotUserFollowerError: When the profile is followers-only and the viewer does not follow the author.
+        """
+        await ensure_profile_visible(viewer, user, self.session)
+        result = await self.review_repo.get_user_reviews(user.id)
+        return await self.to_review_views(result, viewer)
+
+    async def to_review_views(
+            self,
+            reviews: list[Review],
+            viewer: User | None,
+    ) -> list[GetReview]:
+        """Builds review responses with whether the viewer liked each one.
+
+        Args:
+            reviews: Review instances to serialize.
+            viewer: Signed-in user, or None for guests.
+
+        Returns:
+            List of GetReview payloads in the same order.
+        """
+        liked = await self.review_repo.get_liked_review_ids(viewer.id, [r.id for r in reviews]) if viewer else set()
+        views = []
+        for review in reviews:
+            view = GetReview.model_validate(review, from_attributes=True)
+            view.liked_by_me = review.id in liked
+            views.append(view)
+        return views
 
     async def get_review_by_id(
             self,

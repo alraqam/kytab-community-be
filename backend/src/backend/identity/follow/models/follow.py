@@ -25,3 +25,21 @@ Follow.follower_username = column_property(
 Follow.followed_username = column_property(
     select(User.username).where(User.id == Follow.followed_id).correlate_except(User).scalar_subquery()
 )
+
+
+class FollowRequest(Base, IntIdMixin, TimeActionMixin):
+    """ORM model for a pending request to follow a user whose profile is not public."""
+
+    __tablename__ = "follow_requests"
+
+    requester_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    target_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("requester_id", "target_id", name="uq_follow_request_requester_target"),
+        CheckConstraint("requester_id != target_id", name="ck_no_self_follow_request"),
+    )
+
+FollowRequest.requester_username = column_property(
+    select(User.username).where(User.id == FollowRequest.requester_id).correlate_except(User).scalar_subquery()
+)

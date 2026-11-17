@@ -8,8 +8,12 @@ from src.backend.notifications.filters.notification import NotificationFilter
 from src.backend.notifications.managers.preference import NotificationPreferenceManager
 from src.backend.notifications.models.notification import Notification, NotificationPreference
 from src.backend.notifications.services.push import send_notification_push
+from src.backend.notifications.schemas.notification import GetNotification
+from src.backend.notifications.services.details import to_notification_views
 from src.backend.notifications.repository.notification import NotificationRepository
 from src.backend.notifications.repository.push_subscription import PushSubscriptionRepository
+from src.backend.notifications.repository.schedule import NotificationScheduleRepository
+from src.backend.notifications.services.schedule import is_quiet_now, to_get_schedule
 
 
 class NotificationManager:
@@ -23,6 +27,7 @@ class NotificationManager:
         self.notification_repo = NotificationRepository(session)
         self.preference_manager = NotificationPreferenceManager(session)
         self.push_subscription_repo = PushSubscriptionRepository(session)
+        self.schedule_repo = NotificationScheduleRepository(session)
 
     async def create_notification(
             self,
@@ -33,6 +38,7 @@ class NotificationManager:
             object_type: str | None = None,
             object_id: int | None = None,
             club_id: int | None = None,
+            actor_id: int | None = None,
     ) -> Notification:
         """Creates a notification row for a user.
 
@@ -44,11 +50,13 @@ class NotificationManager:
             object_type: Optional type of the entity the notification references.
             object_id: Optional ID of the entity the notification references.
             club_id: Optional ID of the club the notification is scoped to.
+            actor_id: Optional ID of the user whose action caused the notification.
 
         Returns:
             Newly created Notification instance.
         """
         result = await self.notification_repo.create_notification(
+            actor_id=actor_id,
             user_id=user_id,
             category=category,
             title=title,
@@ -91,8 +99,11 @@ class NotificationManager:
             object_type: str | None = None,
             object_id: int | None = None,
             club_id: int | None = None,
+            actor_id: int | None = None,
     ) -> Notification | None:
         """Notifies a single user according to their effective preference: in-app row and/or email.
+
+        During the user's quiet hours email and push are not sent; the in-app notification still is.
 
         Args:
             user: User to notify.
@@ -102,6 +113,7 @@ class NotificationManager:
             object_type: Optional type of the entity the notification references.
             object_id: Optional ID of the entity the notification references.
             club_id: Optional ID of the club the notification is scoped to.
+            actor_id: Optional ID of the user whose action caused the notification.
 
         Returns:
             Created Notification if an in-app notification was recorded, otherwise None.
@@ -118,12 +130,18 @@ class NotificationManager:
                 object_type=object_type,
                 object_id=object_id,
                 club_id=club_id,
+                actor_id=actor_id,
             )
 
-        if preference is not None and preference.email_enabled and not preference.is_muted:
+        wants_email = preference is not None and preference.email_enabled and not preference.is_muted
+        wants_push = preference is not None and preference.push_enabled and not preference.is_muted
+        if (wants_email or wants_push) and is_quiet_now(to_get_schedule(await self.schedule_repo.get_by_user(user.id))):
+            return notification
+
+        if wants_email:
             send_notification_email.delay(user.email, title, body)
 
-        if preference is not None and preference.push_enabled and not preference.is_muted:
+        if wants_push:
             subscriptions = await self.push_subscription_repo.get_by_user(user.id)
             for subscription in subscriptions:
                 send_notification_push.delay(subscription.endpoint, subscription.p256dh, subscription.auth, title, body)
@@ -139,6 +157,7 @@ class NotificationManager:
             object_type: str | None = None,
             object_id: int | None = None,
             club_id: int | None = None,
+            actor_id: int | None = None,
     ) -> None:
         """Notifies multiple users, applying each user's own preference.
 
@@ -150,9 +169,10 @@ class NotificationManager:
             object_type: Optional type of the entity the notification references.
             object_id: Optional ID of the entity the notification references.
             club_id: Optional ID of the club the notification is scoped to.
+            actor_id: Optional ID of the user whose action caused the notification.
         """
         for user in users:
-            await self.notify(user, category, title, body, object_type, object_id, club_id)
+            await self.notify(user, category, title, body, object_type, object_id, club_id, actor_id)
 
     async def mark_as_read(
             self,
@@ -206,18 +226,18 @@ class NotificationManager:
             self,
             user: User,
             filters: NotificationFilter | None = None,
-    ) -> list[Notification]:
-        """Lists a user's notifications, optionally filtered.
+    ) -> list[GetNotification]:
+        """Lists a user's notifications, optionally filtered, with stage labels and spoiler-safe quotes.
 
         Args:
             user: User whose notifications to list.
             filters: NotificationFilter to apply, or None for no filtering.
 
         Returns:
-            List of matching Notification instances.
+            List of GetNotification views of the matching notifications.
         """
         result = await self.notification_repo.get_user_notifications(user.id, filters)
-        return result
+        return await to_notification_views(self.session, user, list(result))
 
     async def get_unread_count(
             self,

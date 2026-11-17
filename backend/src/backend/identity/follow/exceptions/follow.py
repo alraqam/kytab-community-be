@@ -12,3 +12,9 @@ class UserAlreadyFollowingError(Conflict):
 
 class NotUserFollowerError(Forbidden):
     """Raised when the checked user is not a follower of the target user."""
+
+class FollowRequestNotFoundError(NotFound):
+    """Raised when the requested follow request does not exist or is not addressed to the user."""
+
+class FollowRequestExistsError(Conflict):
+    """Raised when a follow request to the user is already waiting."""

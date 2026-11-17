@@ -6,13 +6,14 @@ from src.backend.catalog.books.managers.edition import EditionManager
 from src.backend.catalog.books.managers.work import WorkManager
 from src.backend.identity.follow.managers.follow import FollowManager
 from src.backend.library.shelf.managers.shelf import ShelfManager
-from src.backend.library.shelf.exceptions.shelf import IsNotShelfOwnerError, ShelfNotFoundError, WorkAlreadyInShelfError
+from src.backend.library.shelf.exceptions.shelf import IsNotShelfOwnerError, ShelfNotFoundError, WorkAlreadyInShelfError, \
+    NotStatusShelfError
 from src.backend.identity.auth.models.auth import User
 from src.backend.library.shelf.permissions.shelf import is_shelf_owner
 from src.backend.library.shelf.exceptions.shelf import PrivateShelfError, ShelfItemNotFoundError
 from src.backend.library.shelf.models.shelf import Shelf, ShelfItem
 from src.backend.library.shelf.repositories.shelf_item import ShelfItemRepository
-from src.backend.library.shelf.schemas.shelf import CreateShelfItem, ShelfVisibility, UpdateShelfItemEdition
+from src.backend.library.shelf.schemas.shelf import CreateShelfItem, ShelfVisibility, UpdateShelfItemEdition, MoveShelfItem
 
 
 class ShelfItemManager:
@@ -162,6 +163,46 @@ class ShelfItemManager:
         )
         await self.session.commit()
         return result
+
+    async def move_to_status_shelf(
+            self,
+            user: User,
+            shelf: Shelf,
+            shelf_item: ShelfItem,
+            request: MoveShelfItem
+    ) -> ShelfItem:
+        """Moves a shelf item between the user's status shelves (want to read, reading, read, ...),
+        keeping its reading periods and progress logs.
+
+        Args:
+            user: User requesting the move.
+            shelf: Shelf the item is on now.
+            shelf_item: ShelfItem to move.
+            request: MoveShelfItem payload with the destination shelf ID.
+
+        Returns:
+            The moved ShelfItem instance.
+
+        Raises:
+            IsNotShelfOwnerError: When the user does not own both shelves.
+            ShelfNotFoundError: When the destination shelf does not exist.
+            NotStatusShelfError: When either shelf is a custom shelf.
+            WorkAlreadyInShelfError: When the destination shelf already has the work.
+        """
+        await is_shelf_owner(user, shelf)
+        target = await self.shelf_manager.get_shelf_by_id(request.shelf_id)
+        await is_shelf_owner(user, target)
+
+        if not shelf.is_default or not target.is_default:
+            raise NotStatusShelfError("Items can only be moved between status shelves")
+
+        if target.id != shelf.id:
+            try:
+                await self.shelf_item_repo.change_shelf(shelf_item=shelf_item, shelf_id=target.id)
+                await self.session.commit()
+            except IntegrityError:
+                raise WorkAlreadyInShelfError("Work is already added to shelf")
+        return await self.shelf_item_repo.get_shelf_item_by_id(shelf_item.id)
 
     async def get_user_shelf_items(
             self,

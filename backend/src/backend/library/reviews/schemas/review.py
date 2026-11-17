@@ -49,6 +49,10 @@ class GetReview(BaseModel):
     rating: float | None = None
     text: str | None = None
     contains_spoiler: bool
+    likes_count: int = 0
+    comments_count: int = 0
+    # Whether the signed-in viewer liked the review; always False for guests.
+    liked_by_me: bool = False
     created_at: datetime
     updated_at: datetime  | None = None
 

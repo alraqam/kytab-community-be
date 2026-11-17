@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from fastapi_filter import FilterDepends
 from fastapi_utils.cbv import cbv
+
+from src.backend.catalog.books.schemas import PageRequest, PageResult
 
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.dependencies.user import is_staff
@@ -8,7 +10,7 @@ from src.backend.trust_safety.complaint.dependencies.complaint import get_compla
 from src.backend.trust_safety.complaint.filters.complaint import ComplaintFilter
 from src.backend.trust_safety.complaint.managers.complaint import ComplaintManager
 from src.backend.trust_safety.complaint.models.complaint import Complaint
-from src.backend.trust_safety.complaint.schemas.complaint import GetComplaint, WarnComplaintTarget
+from src.backend.trust_safety.complaint.schemas.complaint import GetComplaint, WarnComplaintTarget, GetComplaintTarget
 from src.backend.trust_safety.audit_log.decorators.audit import audit_action
 from src.backend.trust_safety.audit_log.schemas.audit_log import AuditLogAction
 from src.backend.core.responses import error_responses
@@ -116,14 +118,30 @@ class ComplaintAdminRouter:
     @router.get(
         "/",
         summary="getting complaints",
-        response_model=list[GetComplaint],
+        response_model=PageResult[GetComplaint],
         status_code=status.HTTP_200_OK,
         responses=error_responses(401, 403),
     )
     async def get_complaints(
             self,
-            filters: ComplaintFilter = FilterDepends(ComplaintFilter)
+            filters: ComplaintFilter = FilterDepends(ComplaintFilter),
+            club_id: int | None = None,
+            page: int = Query(default=1, ge=1),
+            size: int = Query(default=50, ge=1, le=200),
     ):
-        """Lists complaints, optionally filtered."""
-        result = await self.manager.get_complaints(filters)
-        return result
+        """Lists one page of complaints; `club_id` keeps complaints about the club or posts in its threads."""
+        return await self.manager.get_complaints(filters, PageRequest(page=page, size=size), club_id)
+
+    @router.get(
+        "/{complaint_id}/target",
+        summary="getting what a complaint points at",
+        response_model=GetComplaintTarget,
+        status_code=status.HTTP_200_OK,
+        responses=error_responses(401, 403, 404),
+    )
+    async def get_complaint_target(
+            self,
+            complaint: Complaint = Depends(get_complaint_or_404)
+    ):
+        """Returns an excerpt of the reported content, its author, and its club or book."""
+        return await self.manager.get_complaint_target(self.user, complaint)

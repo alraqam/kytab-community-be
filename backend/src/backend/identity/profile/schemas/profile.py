@@ -45,6 +45,12 @@ class GetProfile(BaseModel):
     visibility: str
     created_at: datetime
 
+class GetUserHandle(BaseModel):
+    """A user's ID for a username, used to open profiles by username."""
+
+    user_id: int
+    username: str
+
 def to_get_profile(profile: Profile, avatar_url: str | None) -> GetProfile:
     """Builds a GetProfile response with the stored avatar key replaced by a presigned URL.
 

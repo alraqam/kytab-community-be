@@ -1,27 +1,44 @@
 /**
  * Phase 7 parts of the HTTP adapter: feed, notifications, notification
- * settings, profiles and follows. Gaps are marked [pending backend]: display
- * data the backend cannot give yet comes back empty (never another user's
- * mock data); settings it cannot store yet are kept by the mock store.
+ * settings, profiles and follows.
  */
-import { mockApi } from "@/lib/mocks/adapter";
 import type { Api } from "./contract";
-import { ApiError, request } from "./http";
+import { request } from "./http";
 import type {
   AuthUser,
+  ClubActivityItem,
+  HomeSummary,
+  Weekday,
   FeedItem,
   FollowUser,
+  FollowRequest,
+  FollowState,
   GetFollow,
   GetMembership,
-  GetMilestone,
+  GetReview,
+  GetShelf,
+  GetShelfItem,
+  GetWork,
+  ProfileActivity,
+  ProfileBook,
+  ProfileReading,
   GetNotification,
-  GetReadingSession,
   NotificationCategory,
   NotificationRowKey,
   NotificationSettings,
   PageResult,
 } from "./types";
 import { NOTIFICATION_ROW_CATEGORIES } from "./types/social";
+
+/** backend notifications GetNotificationSchedule. */
+interface NotificationSchedule {
+  timezone: string;
+  quiet_hours_enabled: boolean;
+  quiet_start: string;
+  quiet_end: string;
+  digest_day: number;
+  digest_time: string;
+}
 
 /** backend identity/analytics GetUserAnalytics (fields the profile uses). */
 interface GetUserAnalytics {
@@ -52,21 +69,20 @@ const myFollowings = () => request<GetFollow[]>("/follow/followings");
 
 const ROWS = Object.keys(NOTIFICATION_ROW_CATEGORIES) as NotificationRowKey[];
 const ALL_CATEGORIES = [...new Set(ROWS.flatMap((r) => NOTIFICATION_ROW_CATEGORIES[r]))];
+/** Used for the digest frequency until the user picks one. */
+const DEFAULT_DIGEST_FREQUENCY = "weekly";
 
 async function loadSettings(): Promise<NotificationSettings> {
-  const [prefs, memberships, local] = await Promise.all([
+  const [prefs, memberships, schedule] = await Promise.all([
     request<GetNotificationPreference[]>("/notifications/preferences/"),
     request<GetMembership[]>("/membership/"),
-    // [pending backend] quiet hours, digest day/time and rows without a category.
-    mockApi.notifications.settings(),
+    request<NotificationSchedule>("/notifications/schedule/"),
   ]);
   const global = (c: NotificationCategory) => prefs.find((p) => p.club_id === null && p.category === c);
 
-  const channels = { ...local.channels };
+  const channels = {} as NotificationSettings["channels"];
   for (const row of ROWS) {
-    const cat = NOTIFICATION_ROW_CATEGORIES[row][0];
-    if (!cat) continue;
-    const p = global(cat);
+    const p = global(NOTIFICATION_ROW_CATEGORIES[row][0]);
     // No preference row = backend default: in-app only.
     channels[row] = p ? { in_app: p.in_app_enabled, email: p.email_enabled, push: p.push_enabled } : { in_app: true, email: false, push: false };
   }
@@ -87,12 +103,13 @@ async function loadSettings(): Promise<NotificationSettings> {
 
   return {
     muted_all: prefs.length > 0 && prefs.every((p) => p.is_muted),
-    quiet_hours: local.quiet_hours,
+    quiet_hours: { enabled: schedule.quiet_hours_enabled, start: schedule.quiet_start, end: schedule.quiet_end },
     channels,
     clubs,
     digest: {
-      ...local.digest,
-      frequency: digestPref && digestPref.digest_frequency !== "none" ? digestPref.digest_frequency : local.digest.frequency,
+      frequency: digestPref && digestPref.digest_frequency !== "none" ? digestPref.digest_frequency : DEFAULT_DIGEST_FREQUENCY,
+      day: schedule.digest_day as Weekday,
+      time: schedule.digest_time,
     },
   };
 }
@@ -140,8 +157,17 @@ async function saveSettings(next: NotificationSettings): Promise<NotificationSet
   await Promise.all(writes);
   // mute_all only flips existing rows, so it runs after the upserts.
   await request(next.muted_all ? "/notifications/preferences/mute" : "/notifications/preferences/unmute", { method: "PUT" });
-  // [pending backend] quiet hours, digest day/time and the rows with no category.
-  await mockApi.notifications.saveSettings(next);
+  await request("/notifications/schedule/", {
+    method: "PUT",
+    body: {
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      quiet_hours_enabled: next.quiet_hours.enabled,
+      quiet_start: next.quiet_hours.start,
+      quiet_end: next.quiet_hours.end,
+      digest_day: next.digest.day,
+      digest_time: next.digest.time,
+    },
+  });
   return loadSettings();
 }
 
@@ -157,11 +183,23 @@ async function toFollowUsers(rows: { id: number; username: string | null }[]): P
   );
 }
 
-/** Milestone the club is on by date (first one whose target date is today or later). */
-function currentMilestone(milestones: GetMilestone[]): GetMilestone | null {
-  const today = new Date().toISOString().slice(0, 10);
-  const sorted = [...milestones].sort((a, b) => a.order_index - b.order_index);
-  return sorted.find((m) => (m.target_date ?? "") >= today) ?? sorted.at(-1) ?? null;
+/* ---------- profile data ---------- */
+
+const PROFILE_FINISHED_SHOWN = 6;
+const PROFILE_ACTIVITY_SHOWN = 10;
+
+/** A person's clubs: all of mine, or another user's non-secret ones (403 if their profile is closed to me). */
+const clubsOf = (userId: number, self: boolean) => request<GetMembership[]>(self ? "/membership/" : `/membership/user/${userId}`);
+
+/** Items of a person's status shelves that I may see, by shelf name ("currently_reading", "read", ...). */
+async function statusShelfItems(userId: number, self: boolean): Promise<Record<string, GetShelfItem[]>> {
+  const shelves = await request<GetShelf[]>(self ? "/shelf/my" : `/shelf/user/${userId}`).catch(() => [] as GetShelf[]);
+  const lists = await Promise.all(
+    shelves
+      .filter((s) => s.is_default)
+      .map(async (s) => [s.name, await request<GetShelfItem[]>(self ? `/shelf/${s.id}/item/my` : `/shelf/${s.id}/item/user/${userId}`).catch(() => [])] as const),
+  );
+  return Object.fromEntries(lists);
 }
 
 export const realSocial: Pick<Api, "notifications" | "feed" | "social"> = {
@@ -176,33 +214,8 @@ export const realSocial: Pick<Api, "notifications" | "feed" | "social"> = {
 
   feed: {
     home: (page) => request<PageResult<FeedItem>>("/feed/home", { query: { ...page } }),
-    // [pending backend] no club activity feed yet; nothing is shown instead of mock data.
-    clubActivity: async () => [],
-    async summary() {
-      const memberships = await request<GetMembership[]>("/membership/");
-      const clubs = await Promise.all(
-        memberships.map(async (m) => {
-          const sessions = await request<GetReadingSession[]>(`/clubs/${m.club_id}/sessions/active`).catch(() => []);
-          const session = sessions[0];
-          const milestones = session
-            ? await request<GetMilestone[]>(`/clubs/${m.club_id}/sessions/${session.id}/milestone/`).catch(() => [])
-            : [];
-          const current = currentMilestone(milestones);
-          return {
-            club_id: m.club_id,
-            club_name: m.club_name ?? "",
-            role: m.role,
-            work_id: session?.work_id ?? null,
-            work_title: session?.work_title ?? null,
-            milestone_label: current?.label ?? null,
-            // [pending backend] personal progress per club; schedule position is shown instead.
-            progress: current && milestones.length ? Math.round(((current.order_index + 1) / milestones.length) * 100) : null,
-          };
-        }),
-      );
-      // [pending backend] "Hozir o'qiyapsiz" needs personal progress per club; unread counts need an endpoint.
-      return { reading: [], clubs, new_posts: 0, new_polls: 0 };
-    },
+    clubActivity: () => request<ClubActivityItem[]>("/feed/clubs"),
+    summary: () => request<HomeSummary>("/feed/summary"),
     async rsvp(clubId, eventId, status) {
       await request(`/clubs/${clubId}/events/${eventId}/rsvp/`, { method: "POST", body: { status } });
     },
@@ -212,17 +225,14 @@ export const realSocial: Pick<Api, "notifications" | "feed" | "social"> = {
     async resolveUser(handle) {
       const key = handle.trim().toLowerCase().replace(/^@/, "");
       if (/^\d+$/.test(key)) return Number(key);
-      const user = await me();
-      if (user.username.toLowerCase() === key) return user.id;
-      // [pending backend] there is no lookup by username; profile links use ids for other people.
-      throw new ApiError(404, "User not found");
+      const found = await request<{ user_id: number }>(`/profile/username/${encodeURIComponent(key)}`);
+      return found.user_id;
     },
     async stats(userId) {
       const user = await me();
       const self = user.id === userId;
       const a = await request<GetUserAnalytics>(self ? "/analytics/users/me" : `/analytics/users/${userId}`);
-      // [pending backend] other users' club count.
-      const clubCount = self ? (await request<GetMembership[]>("/membership/")).length : null;
+      const clubCount = (await clubsOf(userId, self).catch(() => null))?.length ?? null;
       return {
         club_count: clubCount,
         current_year_books_read: a.current_year_books_read,
@@ -233,44 +243,74 @@ export const realSocial: Pick<Api, "notifications" | "feed" | "social"> = {
       };
     },
     async overview(userId) {
-      const user = await me();
-      // [pending backend] reading, finished books and activity; other users' clubs.
-      const clubs =
-        user.id === userId
-          ? (await request<GetMembership[]>("/membership/")).map((m) => ({ club_id: m.club_id, club_name: m.club_name ?? "", role: m.role }))
-          : [];
-      return { clubs, reading: [], finished: [], finished_total: 0, activity: [] };
+      const self = (await me()).id === userId;
+      const [memberships, shelfItems, reviews] = await Promise.all([
+        clubsOf(userId, self),
+        statusShelfItems(userId, self),
+        request<GetReview[]>(self ? "/reviews/my" : `/reviews/user/${userId}`).catch(() => [] as GetReview[]),
+      ]);
+      const clubs = memberships.map((m) => ({ club_id: m.club_id, club_name: m.club_name ?? "", role: m.role }));
+      const newestFirst = (a: GetShelfItem, b: GetShelfItem) => b.created_at.localeCompare(a.created_at);
+      const readingItems = [...(shelfItems.currently_reading ?? [])].sort(newestFirst);
+      const finishedItems = [...(shelfItems.read ?? [])].sort(newestFirst);
+      const shown = [...readingItems, ...finishedItems.slice(0, PROFILE_FINISHED_SHOWN)];
+      const authors = new Map(
+        await Promise.all(
+          shown.map(async (item) => {
+            const work = await request<GetWork>(`/works/${item.work_id}`, { auth: false }).catch(() => null);
+            return [item.work_id, work?.authors[0]?.name ?? null] as const;
+          }),
+        ),
+      );
+      const book = (item: GetShelfItem): ProfileBook => ({ work_id: item.work_id, work_title: item.work_title ?? "", author: authors.get(item.work_id) ?? null });
+      const reading = readingItems.map<ProfileReading>((item) => ({ ...book(item), club_id: null, club_name: null, milestone_label: null, progress: null }));
+      const activity: ProfileActivity[] = [
+        ...memberships.map<ProfileActivity>((m) => ({ id: `j${m.id}`, kind: "joined", created_at: m.created_at, club_id: m.club_id, club_name: m.club_name ?? "" })),
+        ...finishedItems.map<ProfileActivity>((item) => ({ id: `f${item.id}`, kind: "finished", created_at: item.created_at, work_id: item.work_id, work_title: item.work_title ?? "", rating: null })),
+      ]
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .slice(0, PROFILE_ACTIVITY_SHOWN);
+      return {
+        clubs,
+        reading,
+        finished: finishedItems.slice(0, PROFILE_FINISHED_SHOWN).map(book),
+        finished_total: finishedItems.length,
+        activity,
+        reviews: reviews.map((r) => ({ ...r, likes_count: r.likes_count ?? 0, liked_by_me: r.liked_by_me ?? false, comments_count: r.comments_count ?? 0 })),
+      };
     },
-    // [pending backend] follow requests: the backend follows instantly today, so the state is never "requested".
-    followState: async (userId) => ((await myFollowings()).some((f) => f.followed_id === userId) ? "following" : "none"),
+    followState: async (userId) => (await request<{ state: FollowState }>(`/follow/status/${userId}`)).state,
     async follow(userId) {
-      await request("/follow/", { method: "POST", body: { followed_id: userId } });
-      return "following";
+      const result = await request<{ state: FollowState }>("/follow/", { method: "POST", body: { followed_id: userId } });
+      return result.state;
     },
-    async cancelRequest() {
-      throw new ApiError(501, "Follow requests are not available yet");
+    async cancelRequest(userId) {
+      await request(`/follow/request/${userId}`, { method: "DELETE" });
     },
-    requests: async () => [],
-    async approveRequest() {
-      throw new ApiError(501, "Follow requests are not available yet");
+    async requests() {
+      const rows = await request<{ id: number; requester_id: number; requester_username: string | null; requester_fullname: string | null; created_at: string }[]>(
+        "/follow/requests",
+      );
+      return rows.map<FollowRequest>((r) => ({ id: r.id, user_id: r.requester_id, username: r.requester_username, fullname: r.requester_fullname, created_at: r.created_at }));
     },
-    async declineRequest() {
-      throw new ApiError(501, "Follow requests are not available yet");
+    async approveRequest(requestId) {
+      await request(`/follow/requests/${requestId}/approve`, { method: "PUT" });
+    },
+    async declineRequest(requestId) {
+      await request(`/follow/requests/${requestId}/decline`, { method: "PUT" });
     },
     async unfollow(userId) {
       const follow = (await myFollowings()).find((f) => f.followed_id === userId);
       if (follow) await request("/follow/", { method: "DELETE", query: { follow_id: follow.id } });
     },
     async followers(userId) {
-      const user = await me();
-      if (user.id !== userId) return []; // [pending backend] other users' lists
-      const rows = await request<GetFollow[]>("/follow/followers");
+      const self = (await me()).id === userId;
+      const rows = await request<GetFollow[]>(self ? "/follow/followers" : `/follow/user/${userId}/followers`);
       return toFollowUsers(rows.map((f) => ({ id: f.follower_id, username: f.follower_username })));
     },
     async following(userId) {
-      const user = await me();
-      if (user.id !== userId) return []; // [pending backend] other users' lists
-      const rows = await myFollowings();
+      const self = (await me()).id === userId;
+      const rows = self ? await myFollowings() : await request<GetFollow[]>(`/follow/user/${userId}/followings`);
       return toFollowUsers(rows.map((f) => ({ id: f.followed_id, username: f.followed_username })));
     },
   },

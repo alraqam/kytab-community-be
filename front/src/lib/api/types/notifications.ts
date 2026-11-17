@@ -10,6 +10,9 @@ export type NotificationCategory =
   | "poll_closing"
   | "milestone_date_reached"
   | "discussion_prompt"
+  | "reply"
+  | "milestone_opened"
+  | "join_request"
   | "general";
 
 export type NotificationObjectType =

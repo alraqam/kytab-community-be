@@ -21,7 +21,6 @@ class ReviewLikeRouter:
     """CBV router for review likes: create, delete, and retrieval."""
 
     like_manager: ReviewLikeManager = Depends(get_review_like_manager)
-    user: User = Depends(get_current_user)
     review: Review = Depends(get_review_or_404)
     work: Work = Depends(get_work_or_404)
 
@@ -34,9 +33,10 @@ class ReviewLikeRouter:
     )
     async def create_like(
             self,
+            user: User = Depends(get_current_user),
     ):
         """Creates a like on the review."""
-        result = await self.like_manager.create_like(self.user, self.review)
+        result = await self.like_manager.create_like(user, self.review)
         return result
 
     @router.delete(
@@ -48,9 +48,10 @@ class ReviewLikeRouter:
     async def delete_like(
             self,
             like: ReviewLike = Depends(get_review_like_or_404),
+            user: User = Depends(get_current_user),
     ):
         """Deletes a review like."""
-        await self.like_manager.delete_like(self.user, like)
+        await self.like_manager.delete_like(user, like)
 
     @router.get(
         "/count",

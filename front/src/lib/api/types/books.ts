@@ -111,17 +111,17 @@ export interface BookDetail {
   /** Primary edition (page count, year, publisher), if the catalog has one. */
   edition: GetEdition | null;
   rating: RatingSummary;
-  /** Readers who have the book on a shelf. [pending backend] null with the real API. */
+  /** Readers who have the book on a shelf. */
   shelved_count: number | null;
 }
 
-/** "Klublarda hozir o'qilmoqda" row. [pending backend] */
+/** "Klublarda hozir o'qilmoqda" row. */
 export interface ClubReadingBook {
   work: GetWork;
   club_count: number;
 }
 
-/** A club reading a given book (K-Book sidebar). [pending backend] */
+/** A club reading a given book (K-Book sidebar). */
 export interface ClubReadingWork {
   club_id: number;
   name: string;

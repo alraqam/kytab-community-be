@@ -2,7 +2,7 @@
 
 import { Archive, ArchiveRestore, Building2, ExternalLink, Shuffle, UserCog } from "lucide-react";
 import { useState } from "react";
-import { Button, Card, ClubAvatar, ConfirmModal, EmptyState, Select, Tag, useToast } from "@/components/ui";
+import { Button, Card, ClubAvatar, ConfirmModal, EmptyState, Pagination, Select, Tag, useToast } from "@/components/ui";
 import { api, type ClubType, type GetAdminClub } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
 import { isAdmin } from "@/lib/auth/roles";
@@ -10,7 +10,8 @@ import { useSession } from "@/lib/auth/session";
 import { CLUB_TYPE_LABEL } from "@/lib/clubs/labels";
 import { formatDateShort } from "@/lib/format";
 import { staffErrorMessage } from "@/lib/staff/labels";
-import { FilterRow, FilterSearch, FilterSelect, ListSkeleton, LoadError, RowMenu, StaffHeading } from "./staff-ui";
+import { useDebounced } from "@/lib/use-debounced";
+import { FilterRow, FilterSearch, FilterSelect, ListSkeleton, LoadError, PAGE_SIZE, usePageFor, RowMenu, StaffHeading } from "./staff-ui";
 
 type StatusFilter = "" | "active" | "archived";
 
@@ -23,24 +24,39 @@ export function ClubsPage() {
   const [type, setType] = useState<ClubType | "">("");
   const [status, setStatus] = useState<StatusFilter>("active");
   const [manager, setManager] = useState<string>("");
-  const clubs = useQuery(() => api.staff.clubs.list({ club_type: type || undefined, is_archived: status === "" ? undefined : status === "archived" }), [type, status]);
+  const search = useDebounced(q.trim());
+  const [page, setPage] = usePageFor([search, type, status, manager].join("|"));
+  const clubs = useQuery(
+    () =>
+      api.staff.clubs.list({
+        q: search || undefined,
+        club_type: type || undefined,
+        is_archived: status === "" ? undefined : status === "archived",
+        platform_manager_id: manager && manager !== "none" ? Number(manager) : undefined,
+        platform_manager_id__isnull: manager === "none" ? true : undefined,
+        page,
+        size: PAGE_SIZE,
+      }),
+    [search, type, status, manager, page],
+  );
+  // Active clubs without a platform moderator (only the total is needed).
+  const unassignedCount = useQuery(
+    () => (admin ? api.staff.clubs.list({ is_archived: false, platform_manager_id__isnull: true, size: 1 }).then((r) => r.total_items) : Promise.resolve(0)),
+    [admin],
+  );
   const managers = useQuery(() => (admin ? api.staff.clubs.managers() : Promise.resolve([])), [admin]);
   const [archiving, setArchiving] = useState<GetAdminClub | null>(null);
   const [assigning, setAssigning] = useState<GetAdminClub | null>(null);
   const [pick, setPick] = useState("");
   const [distributing, setDistributing] = useState(false);
 
-  const needle = q.trim().toLowerCase();
-  const list = (clubs.data ?? []).filter(
-    (c) =>
-      (!needle || c.name.toLowerCase().includes(needle) || c.description?.toLowerCase().includes(needle)) &&
-      (manager === "" || (manager === "none" ? c.platform_manager_id == null : c.platform_manager_id === Number(manager))),
-  );
-  const unassigned = (clubs.data ?? []).filter((c) => !c.is_archived && c.platform_manager_id == null).length;
+  const list = clubs.data?.items ?? [];
+  const unassigned = unassignedCount.data ?? 0;
 
   function reload() {
     clubs.reload();
     managers.reload();
+    unassignedCount.reload();
   }
 
   async function act(fn: () => Promise<void>, done: string) {
@@ -205,6 +221,7 @@ export function ClubsPage() {
             </ul>
           </Card>
         )}
+        {clubs.data && <Pagination className="mt-5" page={clubs.data.page} totalPages={clubs.data.total_pages} onChange={setPage} />}
       </div>
 
       <ConfirmModal

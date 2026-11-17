@@ -16,5 +16,5 @@ class UserFilter(Filter):
 
     class Constants(Filter.Constants):
         model = User
-        search_model_fields = ("id", )
+        search_model_fields = ("username", "email")
         search_field_name = "q"

@@ -5,6 +5,8 @@ from google.api_core.datetime_helpers import utcnow
 from sqlalchemy import select, insert, exists
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.catalog.books.schemas import PageRequest
+from src.backend.core.pagination import paginate
 from src.backend.identity.auth.models.auth import User
 
 
@@ -85,6 +87,26 @@ class UserRepository:
         result = await self.session.execute(stmt)
         users = result.scalars().all()
         return users
+
+    async def get_users_page(
+            self,
+            filters,
+            page_request: PageRequest,
+    ) -> tuple[list[User], int]:
+        """Returns one page of users, applying optional filters and sorting.
+
+        Args:
+            filters: Filter object with filter/sort methods; can be None.
+            page_request: Page number and size.
+
+        Returns:
+            Tuple of (users on the page, total number of matching users).
+        """
+        stmt = select(User)
+        if filters:
+            stmt = filters.filter(stmt)
+            stmt = filters.sort(stmt)
+        return await paginate(self.session, stmt, page_request)
 
     async def create(
             self,

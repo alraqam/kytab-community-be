@@ -9,6 +9,7 @@ from src.backend.core.dependencies import get_db, get_storage_service
 from src.backend.core.storage import StorageService
 
 from src.backend.clubs.clubs.managers.club import ClubManager
+from src.backend.clubs.clubs.managers.discovery import ClubDiscoveryManager
 
 async def get_club_manager(
         session: AsyncSession = Depends(get_db),
@@ -62,3 +63,17 @@ async def get_managed_club_or_404(
     """
     ensure_staff_club_access(club, user)
     return club
+
+
+async def get_club_discovery_manager(
+        session: AsyncSession = Depends(get_db)
+) -> ClubDiscoveryManager:
+    """FastAPI dependency that provides a ClubDiscoveryManager instance.
+
+    Args:
+        session: Async SQLAlchemy session injected by get_db.
+
+    Returns:
+        ClubDiscoveryManager bound to the current session.
+    """
+    return ClubDiscoveryManager(session)

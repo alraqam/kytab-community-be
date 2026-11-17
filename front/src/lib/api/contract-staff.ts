@@ -34,6 +34,7 @@ import type {
   UpdateWork,
   UserFilter,
   UserRole,
+  PageResult,
 } from "./types";
 
 /** CRUD plus linking to works, shared by authors, series and genres. */
@@ -76,8 +77,8 @@ export interface StaffApi {
     genres: CatalogEntityApi<GetGenre, CreateGenre, UpdateGenre>;
   };
   complaints: {
-    list(filter?: ComplaintFilter): Promise<GetComplaint[]>;
-    /** Excerpt, author and club of the reported content. [pending backend: only users and clubs resolve on the real API] */
+    list(filter?: ComplaintFilter): Promise<PageResult<GetComplaint>>;
+    /** Excerpt, author and club of the reported content. */
     target(complaint: GetComplaint): Promise<ComplaintTarget>;
     resolve(id: number): Promise<void>;
     dismiss(id: number): Promise<void>;
@@ -88,7 +89,7 @@ export interface StaffApi {
     ban(id: number): Promise<void>;
   };
   users: {
-    list(filter?: UserFilter): Promise<GetAdminUser[]>;
+    list(filter?: UserFilter): Promise<PageResult<GetAdminUser>>;
     get(userId: number): Promise<GetAdminUser>;
     setRole(userId: number, role: UserRole): Promise<void>;
     setActive(userId: number, isActive: boolean): Promise<void>;
@@ -96,7 +97,7 @@ export interface StaffApi {
   };
   clubs: {
     /** Platform moderators only get the clubs assigned to them. */
-    list(filter?: ClubFilter): Promise<GetAdminClub[]>;
+    list(filter?: ClubFilter): Promise<PageResult<GetAdminClub>>;
     assigned(): Promise<GetAdminClub[]>;
     get(clubId: number): Promise<GetAdminClub>;
     archive(clubId: number): Promise<void>;
@@ -124,7 +125,7 @@ export interface StaffApi {
     remove(id: number): Promise<void>;
   };
   audit: {
-    list(filter?: AuditLogFilter): Promise<GetAuditLog[]>;
+    list(filter?: AuditLogFilter): Promise<PageResult<GetAuditLog>>;
   };
 }
 

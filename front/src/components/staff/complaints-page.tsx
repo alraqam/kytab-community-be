@@ -4,13 +4,14 @@ import { Ban, Check, ExternalLink, EyeOff, Flag, MessageSquareWarning, ShieldChe
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Button, Card, ConfirmModal, EmptyState, Segmented, Tag, Textarea, useToast } from "@/components/ui";
+import { Button, Card, ConfirmModal, EmptyState, Pagination, Segmented, Tag, Textarea, useToast } from "@/components/ui";
 import { UserAvatar } from "@/components/social/user-avatar";
-import { api, type ComplaintCategory, type ComplaintObjectType, type GetComplaint } from "@/lib/api";
+import { api, type ComplaintCategory, type ComplaintFilter, type ComplaintObjectType, type GetComplaint } from "@/lib/api";
 import { useQuery } from "@/lib/api/use-query";
 import { formatRelative } from "@/lib/format";
 import { COMPLAINT_CATEGORY_LABEL, COMPLAINT_OBJECT_LABEL, COMPLAINT_STATUS, staffErrorMessage } from "@/lib/staff/labels";
-import { FilterRow, FilterSearch, FilterSelect, ListSkeleton, LoadError, RowMenu, StaffHeading, StatTile } from "./staff-ui";
+import { useDebounced } from "@/lib/use-debounced";
+import { FilterRow, FilterSearch, FilterSelect, ListSkeleton, LoadError, PAGE_SIZE, usePageFor, RowMenu, StaffHeading, StatTile } from "./staff-ui";
 
 type Tab = "pending" | "escalated" | "closed" | "all";
 type Action = "resolve" | "dismiss" | "remove" | "warn" | "suspend" | "ban";
@@ -30,23 +31,45 @@ export function ComplaintsPage() {
   const params = useSearchParams();
   const club = params.get("klub") ?? "";
   const setClub = (v: string) => router.replace(v ? `${pathname}?klub=${v}` : pathname, { scroll: false });
-  const all = useQuery(() => api.staff.complaints.list(club ? { club_id: Number(club) } : {}), [club]);
-  const clubs = useQuery(() => api.staff.clubs.list({ is_archived: false }), []);
+  const search = useDebounced(q.trim());
+  const [page, setPage] = usePageFor([club, tab, type, category, search].join("|"));
+  const scope: ComplaintFilter = club ? { club_id: Number(club) } : {};
+  const byTab: ComplaintFilter =
+    tab === "pending" ? { status: "pending" } : tab === "escalated" ? { status: "pending", is_escalated: true } : tab === "closed" ? { status__in: ["reviewed", "dismissed"] } : {};
+  const all = useQuery(
+    () =>
+      api.staff.complaints.list({
+        ...scope,
+        ...byTab,
+        object_type: type || undefined,
+        category: category || undefined,
+        q: search || undefined,
+        page,
+        size: PAGE_SIZE,
+      }),
+    [club, tab, type, category, search, page],
+  );
+  // Counters ask only for the total (size 1).
+  const startOfToday = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+  const counts = useQuery(
+    () =>
+      Promise.all([
+        api.staff.complaints.list({ ...scope, status: "pending", size: 1 }),
+        api.staff.complaints.list({ ...scope, status: "pending", is_escalated: true, size: 1 }),
+        api.staff.complaints.list({ ...scope, created_at__gte: startOfToday, size: 1 }),
+      ]).then(([pending, escalated, today]) => ({ pending: pending.total_items, escalated: escalated.total_items, today: today.total_items })),
+    [club],
+  );
+  const clubs = useQuery(() => api.staff.clubs.list({ is_archived: false, size: 200 }).then((r) => r.items), []);
   const [acting, setActing] = useState<{ complaint: GetComplaint; action: Action } | null>(null);
   const [message, setMessage] = useState("");
 
-  const list = all.data ?? [];
+  const shown = all.data?.items ?? [];
   const clubName = clubs.data?.find((c) => String(c.id) === club)?.name;
-  const pending = list.filter((c) => c.status === "pending");
-  const needle = q.trim().toLowerCase();
-  const shown = list.filter(
-    (c) =>
-      (tab === "pending" ? c.status === "pending" : tab === "escalated" ? c.status === "pending" && c.is_escalated : tab === "closed" ? c.status !== "pending" : true) &&
-      (!type || c.object_type === type) &&
-      (!category || c.category === category) &&
-      (!needle || String(c.id) === needle || c.comment?.toLowerCase().includes(needle) || c.reporter_username?.toLowerCase().includes(needle)),
-  );
-  const today = new Date().toDateString();
+  const reload = () => {
+    all.reload();
+    counts.reload();
+  };
 
   async function run(c: GetComplaint, action: Action, text?: string) {
     const s = api.staff.complaints;
@@ -66,7 +89,7 @@ export function ComplaintsPage() {
         ban: "Akkaunt o'chirildi",
       };
       toast.success(done[action], action === "warn" ? "Shikoyat ochiq qoladi: endi uni yoping yoki boshqa chora ko'ring." : undefined);
-      all.reload();
+      reload();
     } catch (e) {
       toast.error("Bajarilmadi", staffErrorMessage(e));
       throw e;
@@ -81,9 +104,9 @@ export function ComplaintsPage() {
       />
 
       <div className="mt-6 grid grid-cols-3 gap-3">
-        <StatTile label="Kutilmoqda" value={all.data ? pending.length : undefined} tone={pending.length ? "warning" : "default"} />
-        <StatTile label="Klublardan yuborilgan" value={all.data ? pending.filter((c) => c.is_escalated).length : undefined} />
-        <StatTile label="Bugun kelgan" value={all.data ? list.filter((c) => new Date(c.created_at).toDateString() === today).length : undefined} />
+        <StatTile label="Kutilmoqda" value={counts.data?.pending} tone={counts.data?.pending ? "warning" : "default"} />
+        <StatTile label="Klublardan yuborilgan" value={counts.data?.escalated} />
+        <StatTile label="Bugun kelgan" value={counts.data?.today} />
       </div>
 
       <Segmented
@@ -93,7 +116,7 @@ export function ComplaintsPage() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: "pending", label: "Kutilmoqda", count: pending.length },
+          { value: "pending", label: "Kutilmoqda", count: counts.data?.pending },
           { value: "escalated", label: "Klublardan" },
           { value: "closed", label: "Hal qilingan" },
           { value: "all", label: "Hammasi" },
@@ -157,6 +180,7 @@ export function ComplaintsPage() {
             ))}
           </ul>
         )}
+        {all.data && <Pagination className="mt-5" page={all.data.page} totalPages={all.data.total_pages} onChange={setPage} />}
       </div>
 
       <ConfirmModal

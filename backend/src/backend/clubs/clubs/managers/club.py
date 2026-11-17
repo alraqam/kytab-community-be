@@ -1,7 +1,10 @@
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.backend.catalog.books.schemas import PageRequest
 
 from src.backend.clubs.club_membership.exceptions.membership import NotClubMemberError
 from src.backend.clubs.club_membership.repository.membership import ClubMembershipRepository
@@ -14,6 +17,7 @@ from src.backend.clubs.clubs.services.assignment import ClubAssignmentService
 from src.backend.clubs.clubs.schemas.club import CreateClub, UpdateClub, ManageClubModerators, GetClubPreview, \
     ClubCurrentBook, GetPlatformManagerLoad
 from src.backend.clubs.reading_session.repository.session import ReadingSessionRepository
+from src.backend.clubs.clubs.repository.discovery import ClubDiscoveryRepository, ACTIVITY_WINDOW_DAYS
 from src.backend.core.services import validate_image_upload
 from src.backend.core.storage import StorageService
 from src.backend.identity.auth.models.auth import User
@@ -36,6 +40,7 @@ class ClubManager:
         self.user_repo = UserRepository(session)
         self.membership_repo = ClubMembershipRepository(session)
         self.reading_session_repo = ReadingSessionRepository(session)
+        self.discovery_repo = ClubDiscoveryRepository(session)
         self.assignment_service = ClubAssignmentService(session)
 
     async def create_club(
@@ -192,24 +197,25 @@ class ClubManager:
     async def get_all_clubs(
             self,
             filters,
+            page_request: PageRequest,
             user: User | None = None,
-    ) -> list[Club]:
-        """Lists all clubs matching the given filters, including secret and archived ones.
+    ) -> tuple[list[Club], int]:
+        """Returns one page of clubs matching the given filters, including secret and archived ones.
 
         Admins see every club; a platform moderator sees only the clubs assigned to them.
 
         Args:
             filters: ClubFilter with search and ordering criteria.
+            page_request: Page number and size.
             user: Staff member requesting the list, or None for no scoping.
 
         Returns:
-            List of matching Club instances.
+            Tuple of (clubs on the page, total number of matching clubs).
         """
         platform_manager_id = None
         if user is not None and user.role != UserRoleEnum.admin:
             platform_manager_id = user.id
-        result = await self.club_repo.get_all_clubs(filters, platform_manager_id=platform_manager_id)
-        return result
+        return await self.club_repo.get_all_clubs_page(filters, page_request, platform_manager_id=platform_manager_id)
 
     async def get_assigned_clubs(
             self,
@@ -321,6 +327,9 @@ class ClubManager:
             member_count=len(club.members),
             join_question=club.join_question,
             members_can_invite=club.members_can_invite,
+            active_this_week=await self.discovery_repo.count_club_posts_since(
+                club.id, datetime.now() - timedelta(days=ACTIVITY_WINDOW_DAYS)
+            ) > 0,
             current_books=[
                 ClubCurrentBook(
                     session_id=reading_session.id,

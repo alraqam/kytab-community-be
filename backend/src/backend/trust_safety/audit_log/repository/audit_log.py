@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.catalog.books.schemas import PageRequest
+from src.backend.core.pagination import paginate
 from src.backend.trust_safety.audit_log.filters.audit_log import AuditLogFilter
 from src.backend.trust_safety.audit_log.models.audit_log import AuditLog
 
@@ -46,20 +48,20 @@ class AuditLogRepository:
 
     async def get_logs(
             self,
-            filters: AuditLogFilter
-    ) -> list[AuditLog]:
-        """Lists audit log entries, optionally filtered and sorted.
+            filters: AuditLogFilter,
+            page_request: PageRequest,
+    ) -> tuple[list[AuditLog], int]:
+        """Returns one page of audit log entries, optionally filtered and sorted.
 
         Args:
             filters: AuditLogFilter to apply, or None for no filtering.
+            page_request: Page number and size.
 
         Returns:
-            List of matching AuditLog instances.
+            Tuple of (entries on the page, total number of matching entries).
         """
         stmt = select(AuditLog)
         if filters:
             stmt = filters.filter(stmt)
             stmt = filters.sort(stmt)
-        result = await self.session.execute(stmt)
-        lst = result.scalars().all()
-        return lst
+        return await paginate(self.session, stmt, page_request)

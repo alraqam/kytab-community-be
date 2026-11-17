@@ -4,6 +4,7 @@ from enum import Enum
 from pydantic import BaseModel, Field
 
 from src.backend.catalog.books.schemas.genre import GetGenre
+from src.backend.catalog.books.schemas.work import GetWork
 from src.backend.clubs.clubs.models.club import Club, DEFAULT_CLUB_MEMBER_CAP
 
 
@@ -95,6 +96,8 @@ class GetClubPreview(BaseModel):
     member_count: int
     join_question: str | None = None
     members_can_invite: bool = True
+    # Someone posted in the club's discussions in the last 7 days.
+    active_this_week: bool = False
     current_books: list[ClubCurrentBook] = []
 
 class GetAdminClub(GetClub):
@@ -120,6 +123,78 @@ class AssignUnassignedClubsResult(BaseModel):
     """Result of assigning clubs that had no platform moderator."""
 
     assigned: int
+
+class ClubSort(str, Enum):
+    """Orderings of the club directory."""
+
+    popular = "popular"
+    newest = "newest"
+    most_active = "most_active"
+
+class ClubSizeFilter(str, Enum):
+    """Member-count ranges of the club directory's size filter."""
+
+    any = "any"
+    lt20 = "lt20"
+    from20to100 = "20to100"
+    gt100 = "gt100"
+
+class ClubCardBook(BaseModel):
+    """The book a club is reading now, as shown on a directory card."""
+
+    work_id: int
+    title: str
+    author: str | None = None
+    cover_url: str | None = None
+
+class GetClubCard(GetClub):
+    """A club as shown in the directory: the club plus its current book and recent activity."""
+
+    current_book: ClubCardBook | None = None
+    # Language codes ("uz", "ru", "en") found in the free-text `language`.
+    language_codes: list[str] = []
+    # Someone posted in the club's discussions in the last 7 days.
+    active_this_week: bool = False
+
+class FacetCount(BaseModel):
+    """How many clubs match one value of a directory filter."""
+
+    value: str
+    count: int
+
+class ClubFacets(BaseModel):
+    """Counts for the directory's filter sidebar; each ignores its own filter."""
+
+    types: list[FacetCount] = []
+    languages: list[FacetCount] = []
+
+class GetClubDiscovery(BaseModel):
+    """One page of the club directory."""
+
+    items: list[GetClubCard]
+    page: int
+    size: int
+    total_items: int
+    total_pages: int
+    facets: ClubFacets
+
+class GetBookReadingInClubs(BaseModel):
+    """A book and how many clubs are reading it now ("Klublarda hozir o'qilmoqda")."""
+
+    work: GetWork
+    club_count: int
+
+class GetClubReadingWork(BaseModel):
+    """A club reading a given book now (book page sidebar)."""
+
+    club_id: int
+    name: str
+    club_type: ClubTypes
+    member_count: int
+    cover: str | None = None
+    cover_tone: int | None = None
+    # Label of the stage the club is on by date, e.g. "2-bosqich".
+    stage_label: str | None = None
 
 def to_get_admin_club(club: Club, cover_url: str | None) -> GetAdminClub:
     """Builds a GetAdminClub response with the stored cover key replaced by a presigned URL.

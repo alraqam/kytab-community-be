@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from fastapi_filter import FilterDepends
 from fastapi_utils.cbv import cbv
+
+from src.backend.catalog.books.schemas import PageRequest, PageResult
 
 from src.backend.clubs.clubs.dependencies.club import get_club_manager, get_managed_club_or_404, get_club_or_404
 from src.backend.clubs.clubs.filters.club import ClubFilter
@@ -65,17 +67,24 @@ class ClubAdminRouter:
     @router.get(
         "/",
         summary="getting clubs",
-        response_model=list[GetAdminClub],
+        response_model=PageResult[GetAdminClub],
         status_code=status.HTTP_200_OK,
         responses=error_responses(401, 403),
     )
     async def get_all_clubs(
             self,
-            filters: ClubFilter = FilterDepends(ClubFilter)
+            filters: ClubFilter = FilterDepends(ClubFilter),
+            page: int = Query(default=1, ge=1),
+            size: int = Query(default=50, ge=1, le=200),
     ):
-        """Lists clubs, optionally filtered and sorted. Platform moderators only see clubs assigned to them."""
-        result = await self.manager.get_all_clubs(filters, self.user)
-        return [to_get_admin_club(club, self.storage.presigned_url(club.cover)) for club in result]
+        """Lists one page of clubs, optionally filtered and sorted. Platform moderators only see clubs assigned to them."""
+        clubs, total = await self.manager.get_all_clubs(filters, PageRequest(page=page, size=size), self.user)
+        return PageResult(
+            items=[to_get_admin_club(club, self.storage.presigned_url(club.cover)) for club in clubs],
+            page=page,
+            size=size,
+            total_items=total,
+        )
 
     @router.get(
         "/assigned",

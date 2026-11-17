@@ -61,6 +61,7 @@ class MilestoneManager:
             object_type=NotificationObjectType.milestone,
             object_id=object_id,
             club_id=club.id,
+            actor_id=user.id,
         )
 
     async def create_milestone(

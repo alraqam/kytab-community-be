@@ -111,7 +111,7 @@ export interface InviteLanding {
 
 /**
  * What a complaint points at, for the moderation queue. GetComplaint only has
- * object_type/object_id. [pending backend: content excerpt, author and club]
+ * object_type/object_id; GET /admin/complaint/{id}/target fills it.
  */
 export interface ComplaintTarget {
   /** Short text of the reported content (post/review/comment body, club description, @user). */

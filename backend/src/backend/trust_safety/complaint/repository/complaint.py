@@ -4,7 +4,9 @@ from datetime import datetime
 from sqlalchemy import select, and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.catalog.books.schemas import PageRequest
 from src.backend.clubs.thread.models.thread import Thread, Post
+from src.backend.core.pagination import paginate
 from src.backend.trust_safety.complaint.filters.complaint import ComplaintFilter
 from src.backend.trust_safety.complaint.models.complaint import Complaint
 from src.backend.trust_safety.complaint.schemas.complaint import ComplaintObjectType
@@ -95,6 +97,26 @@ class ComplaintRepository:
         self.session.add(complaint)
         await self.session.flush()
 
+    @staticmethod
+    def _club_condition(club_id: int):
+        """Builds the condition "about the club itself or about a post in its threads".
+
+        Args:
+            club_id: ID of the club.
+
+        Returns:
+            SQLAlchemy condition on Complaint.
+        """
+        club_post_ids = (
+            select(Post.id)
+            .join(Thread, Thread.id == Post.thread_id)
+            .where(Thread.club_id == club_id)
+        )
+        return or_(
+            and_(Complaint.object_type == ComplaintObjectType.club, Complaint.object_id == club_id),
+            and_(Complaint.object_type == ComplaintObjectType.post, Complaint.object_id.in_(club_post_ids)),
+        )
+
     async def get_club_complaints(
             self,
             club_id: int,
@@ -107,39 +129,43 @@ class ComplaintRepository:
         Returns:
             List of matching Complaint instances.
         """
-        club_post_ids = (
-            select(Post.id)
-            .join(Thread, Thread.id == Post.thread_id)
-            .where(Thread.club_id == club_id)
-        )
-        stmt = select(Complaint).where(
-            or_(
-                and_(Complaint.object_type == ComplaintObjectType.club, Complaint.object_id == club_id),
-                and_(Complaint.object_type == ComplaintObjectType.post, Complaint.object_id.in_(club_post_ids)),
-            )
-        )
+        stmt = select(Complaint).where(self._club_condition(club_id))
         result = await self.session.execute(stmt)
         return result.scalars().all()
 
     async def get_complaints(
             self,
-            filters: ComplaintFilter
-    ) -> list[Complaint]:
-        """Lists complaints, optionally filtered and sorted.
+            filters: ComplaintFilter,
+            page_request: PageRequest,
+            club_id: int | None = None,
+    ) -> tuple[list[Complaint], int]:
+        """Returns one page of complaints, optionally filtered and sorted.
+
+        `q` matches the complaint or reported object ID, the reporter's comment, or the
+        reporter's username.
 
         Args:
             filters: ComplaintFilter to apply, or None for no filtering.
+            page_request: Page number and size.
+            club_id: Only complaints about this club or posts in its threads, or None for all.
 
         Returns:
-            List of matching Complaint instances.
+            Tuple of (complaints on the page, total number of matching complaints).
         """
         stmt = select(Complaint)
+        if club_id is not None:
+            stmt = stmt.where(self._club_condition(club_id))
+        if filters and filters.q:
+            term = filters.q.strip().lstrip("@")
+            conditions = [Complaint.comment.ilike(f"%{term}%"), Complaint.reporter_username.ilike(f"%{term}%")]
+            if term.isdigit():
+                conditions += [Complaint.id == int(term), Complaint.object_id == int(term)]
+            stmt = stmt.where(or_(*conditions))
+            filters.q = None
         if filters:
             stmt = filters.filter(stmt)
             stmt = filters.sort(stmt)
-        result = await self.session.execute(stmt)
-        lst = result.scalars().all()
-        return lst
+        return await paginate(self.session, stmt, page_request)
 
     async def get_complaint_by_id(
             self,

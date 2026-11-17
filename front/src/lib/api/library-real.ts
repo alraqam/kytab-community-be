@@ -1,10 +1,7 @@
 /**
  * `api.library` over the FastAPI backend. Screens get view models, so this
- * file joins several endpoints per call. Gaps are marked [pending backend]:
- * the clubs-reading counts are served by the mock adapter, the rest are
- * worked around here (and cost extra requests until the backend helps).
+ * file joins several endpoints per call.
  */
-import { mockLibraryApi } from "@/lib/mocks/library";
 import { localDay, sortBooks, starBucket } from "@/lib/library/catalog";
 import { STATUS_ORDER } from "@/lib/library/labels";
 import { ApiError, request, tokens } from "./http";
@@ -12,6 +9,8 @@ import type { LibraryApi } from "./library-contract";
 import type {
   AuthUser,
   BookListItem,
+  ClubReadingBook,
+  ClubReadingWork,
   GetAuthor,
   GetEdition,
   GetGoodreadsImportRow,
@@ -78,17 +77,16 @@ function summarize(reviews: GetReview[]): RatingSummary {
   return { average: avg === null ? null : Math.round(avg * 10) / 10, count: rated.length, distribution };
 }
 
-/** Reviews need a signed-in user on the backend; guests get an empty list. [pending backend: public read] */
-const reviewsOf = (workId: number, query?: Record<string, string>) =>
-  request<GetReview[]>(`/works/${workId}/reviews/`, { query }).catch((e) => {
-    if (e instanceof ApiError && e.status === 401) return [] as GetReview[];
-    throw e;
-  });
+/** Reviews are open to guests; signed-in users also get `liked_by_me`. */
+const reviewsOf = (workId: number, query?: Record<string, string>) => request<GetReview[]>(`/works/${workId}/reviews/`, { query });
 
-/** [pending backend] GetWork has no rating summary, so lists cost one request per book. */
-async function withRatings(works: GetWork[]): Promise<BookListItem[]> {
-  const summaries = await Promise.all(works.map((w) => reviewsOf(w.id).then(summarize, () => null)));
-  return works.map((work, i) => ({ work, rating: summaries[i]?.average ?? null, ratings_count: summaries[i]?.count ?? 0 }));
+/** GetWork carries its rating summary, so lists need no extra requests. */
+function withRatings(works: GetWork[]): BookListItem[] {
+  return works.map((work) => ({
+    work,
+    rating: work.average_rating == null ? null : Math.round(work.average_rating * 10) / 10,
+    ratings_count: work.ratings_count ?? 0,
+  }));
 }
 
 /* ---------- shelves ---------- */
@@ -199,10 +197,9 @@ async function setStatus(workId: number, status: ShelfDefault | null): Promise<v
     }
     return;
   }
-  // [pending backend] no endpoint moves an item between status shelves, so it is
-  // removed and added again; its reading periods and logs are lost.
-  if (st) await request(itemPath(st.item), { method: "DELETE" });
-  await addItem(target.id, workId);
+  // Moving keeps the item's reading periods and logs.
+  if (st) await request(`${itemPath(st.item)}/move`, { method: "PUT", body: { shelf_id: target.id } });
+  else await addItem(target.id, workId);
 }
 
 /** Clubs of the user that are reading something now: work id → club name. */
@@ -228,23 +225,19 @@ export const realLibraryApi: LibraryApi = {
       // /books/ searches the catalog and falls back to Open Library on a miss.
       let works = term ? await request<GetWork[]>("/books/", { query: { q: term } }) : await request<GetWork[]>("/works/");
       if (genre) works = works.filter((w) => w.genres.some((g) => g.slug === genre));
-      let ordered: GetWork[];
-      let rated: BookListItem[] | null = null;
-      if ((sort === "popular" || sort === "rating") && works.length <= 60) {
-        // [pending backend] sorting by rating needs every book's ratings.
-        rated = sortBooks(await withRatings(works), sort);
-        ordered = rated.map((r) => r.work);
-      } else {
-        ordered = sortBooks(works.map((work) => ({ work, rating: null, ratings_count: 0 })), sort === "title" ? "title" : "newest").map((r) => r.work);
-      }
-      const slice = ordered.slice((page - 1) * size, page * size);
-      const items = rated ? rated.slice((page - 1) * size, page * size) : await withRatings(slice);
+      // Every work carries its rating summary, so all sorts run on the full list.
+      const ordered = sortBooks(withRatings(works), sort);
+      const items = ordered.slice((page - 1) * size, page * size);
       return { items, page, total_items: ordered.length, has_next_page: page * size < ordered.length };
     },
     async get(workId) {
-      const [work, edition, reviews] = await Promise.all([getWork(workId), primaryEdition(workId), reviewsOf(workId)]);
-      // [pending backend] no count of readers who shelved the book.
-      return { work, edition, rating: summarize(reviews), shelved_count: null };
+      const [work, edition, reviews, shelved] = await Promise.all([
+        getWork(workId),
+        primaryEdition(workId),
+        reviewsOf(workId),
+        request<{ shelved_count: number }>(`/works/${workId}/shelved-count`, { auth: false }).catch(() => null),
+      ]);
+      return { work, edition, rating: summarize(reviews), shelved_count: shelved?.shelved_count ?? null };
     },
     async similar(workId, limit = 3) {
       const [work, all] = await Promise.all([getWork(workId), request<GetWork[]>("/works/")]);
@@ -257,10 +250,8 @@ export const realLibraryApi: LibraryApi = {
         .slice(0, limit);
       return withRatings(top);
     },
-    // [pending backend] "clubs reading now" counts per book.
-    readingInClubs: (limit) => mockLibraryApi.books.readingInClubs(limit),
-    // [pending backend] clubs reading a given book.
-    clubsReading: (workId) => mockLibraryApi.books.clubsReading(workId),
+    readingInClubs: (limit) => request<ClubReadingBook[]>("/clubs/books-reading-now", { query: { limit }, auth: false }),
+    clubsReading: (workId) => request<ClubReadingWork[]>(`/works/${workId}/clubs`, { auth: false }),
   },
 
   authors: {
@@ -270,7 +261,7 @@ export const realLibraryApi: LibraryApi = {
         request<GetWork[]>(`/authors/${authorId}/works`),
       ]);
       const series = works.flatMap((w) => w.series).filter((s, i, arr) => arr.findIndex((x) => x.id === s.id) === i);
-      return { author, works: await withRatings(works), series };
+      return { author, works: withRatings(works), series };
     },
   },
 
@@ -280,28 +271,15 @@ export const realLibraryApi: LibraryApi = {
         request<GetSeries>(`/series/${seriesId}`),
         request<GetWork[]>(`/series/${seriesId}/works`),
       ]);
-      return { series, works: await withRatings(works) };
+      return { series, works: withRatings(works) };
     },
   },
 
   reviews: {
     async list(workId, { sort = "newest", stars = null } = {}) {
-      const [reviews, uid] = await Promise.all([
-        reviewsOf(workId, { order_by: sort === "most_liked" ? "-likes_count" : "-created_at" }),
-        meId().catch(() => null),
-      ]);
+      const reviews = await reviewsOf(workId, { order_by: sort === "most_liked" ? "-likes_count" : "-created_at" });
       const filtered = stars ? reviews.filter((r) => r.rating != null && starBucket(r.rating) === stars) : reviews;
-      // [pending backend] likes count, "liked by me" and comment count are not on GetReview.
-      return Promise.all(
-        filtered.map(async (r) => {
-          const base = `/works/${workId}/reviews/${r.id}`;
-          const [likes, comments] = await Promise.all([
-            request<GetReviewLike[]>(`${base}/likes/`).catch(() => [] as GetReviewLike[]),
-            request<GetReviewComment[]>(`${base}/comments/`).catch(() => [] as GetReviewComment[]),
-          ]);
-          return { ...r, likes_count: likes.length, liked_by_me: likes.some((l) => l.user_id === uid), comments_count: comments.length };
-        }),
-      );
+      return filtered.map((r) => ({ ...r, likes_count: r.likes_count ?? 0, liked_by_me: r.liked_by_me ?? false, comments_count: r.comments_count ?? 0 }));
     },
     summary: (workId) => reviewsOf(workId).then(summarize),
     create: (workId, body) => request<GetReview>(`/works/${workId}/reviews/`, { method: "POST", body }),
@@ -333,20 +311,13 @@ export const realLibraryApi: LibraryApi = {
 
   shelves: {
     async overview() {
-      const [data, activity, uid, clubs] = await Promise.all([shelfData(), myActivity(), meId(), clubsReadingNow()]);
+      const [data, activity, clubs] = await Promise.all([shelfData(), myActivity(), clubsReadingNow()]);
       const workIds = [...new Set(data.items.map((i) => i.work_id))];
       const works = new Map(
         (await Promise.all(workIds.map((id) => getWork(id).catch(() => null)))).filter((w): w is GetWork => !!w).map((w) => [w.id, w]),
       );
-      // [pending backend] no "my reviews" endpoint: ratings of read books are looked up per book.
-      const readIds = workIds.filter((id) => statusOf(data, id)?.status === "read");
       const ratings = new Map(
-        await Promise.all(
-          readIds.map(async (id) => {
-            const mine = (await reviewsOf(id).catch(() => [] as GetReview[])).filter((r) => r.user_id === uid && r.rating != null);
-            return [id, mine[0]?.rating ?? null] as const;
-          }),
-        ),
+        (await request<GetReview[]>("/reviews/my").catch(() => [] as GetReview[])).filter((r) => r.rating != null).map((r) => [r.work_id, r.rating] as const),
       );
       const progress = new Map(
         await Promise.all(workIds.map(async (id) => [id, await progressFrom(data, activity, id)] as const)),

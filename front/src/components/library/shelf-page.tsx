@@ -74,7 +74,7 @@ export function ShelfPage() {
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="flex min-w-0 items-center gap-4 sm:gap-5">
             {user ? (
-              <Link href={paths.profile({ id: user.id, username: user.username }, true)} aria-label="Profilim" className="shrink-0 rounded-full">
+              <Link href={paths.profile({ id: user.id, username: user.username })} aria-label="Profilim" className="shrink-0 rounded-full">
                 <Avatar name={name} src={profile?.avatar} variant="solid" size="lg" className="transition-opacity hover:opacity-90 sm:size-18 sm:text-2xl" />
               </Link>
             ) : (

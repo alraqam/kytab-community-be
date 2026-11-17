@@ -8,6 +8,7 @@ from src.backend.clubs.club_membership.filters.membership import ClubMembersFilt
 from src.backend.clubs.club_membership.models.membership import ClubMembership
 from src.backend.clubs.club_membership.schemas.membership import MemberRole
 from src.backend.clubs.clubs.models.club import Club
+from src.backend.clubs.clubs.schemas.club import ClubTypes
 from src.backend.identity.auth.models.auth import User
 
 
@@ -130,6 +131,31 @@ class ClubMembershipRepository:
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
+
+    async def get_user_listed_memberships(
+            self,
+            user_id: int
+    ) -> list[ClubMembership]:
+        """Returns a user's memberships in clubs others may know about: not secret and not archived.
+
+        Args:
+            user_id: ID of the user.
+
+        Returns:
+            List of ClubMembership instances.
+        """
+        stmt = (
+            select(ClubMembership)
+            .join(Club, Club.id == ClubMembership.club_id)
+            .where(
+                and_(
+                    ClubMembership.user_id == user_id,
+                    Club.club_type != ClubTypes.secret,
+                    Club.is_archived == False,
+                ))
+        )
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())
 
     async def get_user_memberships(
             self,

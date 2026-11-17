@@ -25,6 +25,9 @@ export interface GetWork {
   description: string | null;
   primary_language: string | null;
   cover_url: string | null;
+  /** Average of the review ratings; null without ratings. */
+  average_rating?: number | null;
+  ratings_count?: number;
   authors: GetAuthor[];
   genres: GetGenre[];
   series: GetSeries[];

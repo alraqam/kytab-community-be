@@ -1,6 +1,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, ensure_staff_club_access
+from src.backend.catalog.books.schemas import PageRequest, PageResult
+
+from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, ensure_staff_club_access, \
+    has_staff_club_access
 from src.backend.clubs.clubs.repository.club import ClubRepository
 from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.core.storage import StorageService
@@ -14,15 +17,20 @@ from src.backend.identity.users.managers.user import UserManager
 from src.backend.identity.users.schemas.user import UpdateUserActivity
 from src.backend.library.reviews.managers.comments import ReviewCommentManager
 from src.backend.library.reviews.managers.review import ReviewManager
+from src.backend.library.reviews.repositories.comments import ReviewCommentRepository
+from src.backend.library.reviews.repositories.review import ReviewRepository
+from src.backend.identity.users.repository.user import UserRepository
 from src.backend.trust_safety.complaint.exceptions.complaint import ComplaintStatusError, ComplaintNotFoundError, \
     InvalidComplaintActionError
 from src.backend.trust_safety.complaint.filters.complaint import ComplaintFilter
 from src.backend.trust_safety.complaint.models.complaint import Complaint
 from src.backend.trust_safety.complaint.repository.complaint import ComplaintRepository
 from src.backend.trust_safety.complaint.schemas.complaint import CreateComplaint, ComplaintObjectType, ComplaintStatus, \
-    WarnComplaintTarget
+    WarnComplaintTarget, GetComplaintTarget, GetComplaint
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+
+TARGET_EXCERPT_LENGTH = 300
 
 
 class ComplaintManager:
@@ -43,6 +51,9 @@ class ComplaintManager:
         self.club_repo = ClubRepository(session)
         self.post_repo = PostRepository(session)
         self.thread_repo = ThreadRepository(session)
+        self.review_repo = ReviewRepository(session)
+        self.comment_repo = ReviewCommentRepository(session)
+        self.user_repo = UserRepository(session)
 
     async def _get_complaint_club(
             self,
@@ -349,19 +360,21 @@ class ComplaintManager:
             user: User,
             club: Club,
     ) -> list[Complaint]:
-        """Lists complaints filed within a club, for club owners/moderators.
+        """Lists complaints filed within a club, for club owners/moderators, admins, and the
+        club's assigned platform moderator.
 
         Args:
-            user: User requesting the complaints; must own or moderate the club.
+            user: User requesting the complaints.
             club: Club to fetch complaints for.
 
         Returns:
             List of Complaint instances filed against the club or its content.
 
         Raises:
-            IsNotClubOwnerError: When the user is neither the club owner nor a moderator.
+            IsNotClubOwnerError: When the user is neither a club manager nor staff with access to the club.
         """
-        is_owner_or_moderator(club, user.id)
+        if not has_staff_club_access(club, user):
+            is_owner_or_moderator(club, user.id)
         return await self.complaint_repo.get_club_complaints(club.id)
 
     async def escalate_complaint(
@@ -396,18 +409,27 @@ class ComplaintManager:
 
     async def get_complaints(
             self,
-            filters: ComplaintFilter
-    ) -> list[Complaint]:
-        """Lists complaints matching the given filters.
+            filters: ComplaintFilter,
+            page_request: PageRequest,
+            club_id: int | None = None,
+    ) -> PageResult[GetComplaint]:
+        """Returns one page of complaints matching the given filters.
 
         Args:
-            filters: ComplaintFilter with search, type, category, status, and escalation criteria.
+            filters: ComplaintFilter with search, type, category, status, escalation, and date criteria.
+            page_request: Page number and size.
+            club_id: Only complaints about this club or posts in its threads, or None for all.
 
         Returns:
-            List of matching Complaint instances.
+            PageResult of GetComplaint payloads.
         """
-        complaints = await self.complaint_repo.get_complaints(filters)
-        return complaints
+        complaints, total = await self.complaint_repo.get_complaints(filters, page_request, club_id)
+        return PageResult(
+            items=[GetComplaint.model_validate(complaint, from_attributes=True) for complaint in complaints],
+            page=page_request.page,
+            size=page_request.size,
+            total_items=total,
+        )
 
     async def get_complaint_by_id(
             self,
@@ -428,3 +450,79 @@ class ComplaintManager:
         if not result:
             raise ComplaintNotFoundError("Complaint not found")
         return result
+
+    async def get_complaint_target(
+            self,
+            user: User,
+            complaint: Complaint,
+    ) -> GetComplaintTarget:
+        """Describes what a complaint points at: an excerpt, its author, and its club or book.
+
+        Like the complaint actions, complaints about a club or its posts are only described to
+        admins and the club's assigned platform moderator.
+
+        Args:
+            user: Staff member viewing the complaint.
+            complaint: Complaint to describe.
+
+        Returns:
+            GetComplaintTarget; fields stay None when the reported object no longer exists.
+
+        Raises:
+            PermissionDeniedError: When a platform moderator views a complaint about a club not assigned to them.
+        """
+        await self._ensure_can_handle(user, complaint)
+        target = GetComplaintTarget()
+        object_id = complaint.object_id
+        if complaint.object_type == ComplaintObjectType.post:
+            post = await self.post_repo.get_post_by_id(object_id)
+            thread = await self.thread_repo.get_thread_by_id(post.thread_id) if post else None
+            club = await self.club_repo.get_club_by_id(thread.club_id) if thread else None
+            if post:
+                target.excerpt = post.body[:TARGET_EXCERPT_LENGTH]
+                target.user_id, target.username = post.author_id, post.author_username
+            if thread:
+                target.thread_id = thread.id
+            if club:
+                target.club_id, target.club_name = club.id, club.name
+        elif complaint.object_type == ComplaintObjectType.review:
+            review = await self.review_repo.get_review_by_id(object_id)
+            if review:
+                target.excerpt = (review.text or "")[:TARGET_EXCERPT_LENGTH] or None
+                target.user_id, target.work_id = review.user_id, review.work_id
+                target.username = await self._username(review.user_id)
+        elif complaint.object_type == ComplaintObjectType.comment:
+            comment = await self.comment_repo.get_comment_by_id(object_id)
+            review = await self.review_repo.get_review_by_id(comment.review_id) if comment else None
+            if comment:
+                target.excerpt = comment.text[:TARGET_EXCERPT_LENGTH]
+                target.user_id = comment.user_id
+                target.username = await self._username(comment.user_id)
+            if review:
+                target.work_id = review.work_id
+        elif complaint.object_type == ComplaintObjectType.club:
+            club = await self.club_repo.get_club_by_id(object_id)
+            if club:
+                target.excerpt = club.description
+                target.user_id, target.username = club.owner_id, club.owner_username
+                target.club_id, target.club_name = club.id, club.name
+        elif complaint.object_type == ComplaintObjectType.user:
+            target.user_id = object_id
+            target.username = await self._username(object_id)
+            target.excerpt = f"@{target.username}" if target.username else None
+        return target
+
+    async def _username(
+            self,
+            user_id: int
+    ) -> str | None:
+        """Returns a user's username, or None if the user no longer exists.
+
+        Args:
+            user_id: ID of the user.
+
+        Returns:
+            Username or None.
+        """
+        user = await self.user_repo.get_user_by_id(user_id)
+        return user.username if user else None

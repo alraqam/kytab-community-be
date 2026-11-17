@@ -1,9 +1,12 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.catalog.books.schemas import PageRequest, PageResult
+
 from src.backend.identity.auth.models.auth import User
 from src.backend.trust_safety.audit_log.filters.audit_log import AuditLogFilter
 from src.backend.trust_safety.audit_log.models.audit_log import AuditLog
 from src.backend.trust_safety.audit_log.repository.audit_log import AuditLogRepository
+from src.backend.trust_safety.audit_log.schemas.audit_log import GetAuditLog
 
 
 class AuditLogManager:
@@ -48,14 +51,22 @@ class AuditLogManager:
 
     async def get_logs(
             self,
-            filters: AuditLogFilter
-    ) -> list[AuditLog]:
-        """Lists audit log entries matching the given filters.
+            filters: AuditLogFilter,
+            page_request: PageRequest,
+    ) -> PageResult[GetAuditLog]:
+        """Returns one page of audit log entries matching the given filters.
 
         Args:
             filters: AuditLogFilter with actor, action, and target criteria.
+            page_request: Page number and size.
 
         Returns:
-            List of matching AuditLog instances.
+            PageResult of GetAuditLog payloads.
         """
-        return await self.audit_log_repo.get_logs(filters)
+        logs, total = await self.audit_log_repo.get_logs(filters, page_request)
+        return PageResult(
+            items=[GetAuditLog.model_validate(log, from_attributes=True) for log in logs],
+            page=page_request.page,
+            size=page_request.size,
+            total_items=total,
+        )

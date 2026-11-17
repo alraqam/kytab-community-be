@@ -1,7 +1,4 @@
-/**
- * HTTP adapter for the club room (phases 3–5). Endpoints the backend lacks
- * are delegated to the mock adapter and marked [pending backend].
- */
+/** HTTP adapter for the club room (phases 3–5). */
 import { realLibraryApi } from "./library-real";
 import type { ActivitiesApi, ClubAdminApi, SessionsApi, ThreadsApi } from "./contract-club";
 import { ApiError, request } from "./http";
@@ -107,7 +104,7 @@ export const realSessions: SessionsApi = {
     request(`${milestoneBase(clubId, sessionId, milestoneId)}/prompt/${promptId}`, { method: "PUT", body: { text } }),
   deletePrompt: (clubId, sessionId, milestoneId, promptId) =>
     request(`${milestoneBase(clubId, sessionId, milestoneId)}/prompt/${promptId}`, { method: "DELETE" }),
-  // [pending backend] no "my current page for a work" endpoint; the sync offer stays hidden.
+  // From the personal reading progress in the library.
   personalPage: (workId) => realLibraryApi.progress.current(workId).then((p) => (p?.pages_read ? p.pages_read : null), () => null),
 };
 

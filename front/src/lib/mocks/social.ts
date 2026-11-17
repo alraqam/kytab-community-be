@@ -23,7 +23,7 @@ import type {
   ProfileReading,
   ProfileVisibility,
 } from "@/lib/api/types";
-import { currentlyReading } from "./library";
+import { currentlyReading, reviewsByUser } from "./library";
 import { mockAccounts } from "./accounts";
 import { mockDb, mutate } from "./db";
 import { seedClubExtras, seedClubs, seedFeed, seedNotifications, seedPageCounts, seedUsers, seedWorks } from "./seed";
@@ -536,6 +536,7 @@ function overview(userId: number): ProfileOverview {
     finished: fin.list.map(book),
     finished_total: fin.total,
     activity,
+    reviews: reviewsByUser(userId),
   };
 }
 

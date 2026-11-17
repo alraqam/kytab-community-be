@@ -1,5 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.catalog.books.schemas import PageRequest, PageResult
+
 from src.backend.clubs.clubs.services.assignment import ClubAssignmentService
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.auth.schemas.auth import UserRoleEnum
@@ -7,7 +9,7 @@ from src.backend.identity.auth.repository.session import SessionRepository
 from src.backend.identity.users.exceptions.user import UserNotFoundError
 from src.backend.identity.users.filters.user import UserFilter
 from src.backend.identity.users.repository.user import UserRepository
-from src.backend.identity.users.schemas.user import UpdateUserRole, UpdateUserActivity, UpdateUserVerification
+from src.backend.identity.users.schemas.user import UpdateUserRole, UpdateUserActivity, UpdateUserVerification, GetAdminUser
 
 
 class UserManager:
@@ -158,18 +160,25 @@ class UserManager:
 
     async def get_all_users(
             self,
-            filters: UserFilter
-    ) -> list[User]:
-        """Returns all users matching the given filters.
+            filters: UserFilter,
+            page_request: PageRequest,
+    ) -> PageResult[GetAdminUser]:
+        """Returns one page of users matching the given filters.
 
         Args:
-            filters: UserFilter instance with optional filter and sort parameters.
+            filters: UserFilter with search, role, and status criteria.
+            page_request: Page number and size.
 
         Returns:
-            List of User instances.
+            PageResult of GetAdminUser payloads.
         """
-        users = await self.user_repo.get_all_users(filters)
-        return users
+        users, total = await self.user_repo.get_users_page(filters, page_request)
+        return PageResult(
+            items=[GetAdminUser.model_validate(user, from_attributes=True) for user in users],
+            page=page_request.page,
+            size=page_request.size,
+            total_items=total,
+        )
 
 
     async def delete_user(

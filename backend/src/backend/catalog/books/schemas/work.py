@@ -36,6 +36,9 @@ class GetWork(BaseModel):
     description: str | None
     primary_language: str | None
     cover_url: str | None = None
+    # Average of the work's review ratings (None without ratings) and how many there are.
+    average_rating: float | None = None
+    ratings_count: int = 0
     authors: list[GetAuthor] = []
     genres: list[GetGenre] = []
     series: list[GetSeries] = []

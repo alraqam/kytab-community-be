@@ -213,50 +213,27 @@ function toCard(club: GetClub, preview?: GetClubPreview): ClubCard {
     ...club,
     current_book: book ? { work_id: book.work_id, title: book.title ?? "", author: null, cover_url: null } : null,
     language_codes: languageCodes(club.language),
-    active_this_week: false, // [pending backend]
+    active_this_week: preview?.active_this_week ?? false,
   };
 }
 
-/**
- * The backend filters by text and type only, without pagination, so the rest
- * (genre, language, size, sort, paging, facet counts) runs here.
- * [pending backend] "Shu hafta faol" and "Eng faol" need activity data; they are ignored.
- */
+/** GET /clubs/discover: filters, sorting, paging and facet counts run on the backend. */
 async function discoverReal(params: ClubDiscoveryParams): Promise<ClubDiscoveryResult> {
-  const { q, types = [], genres = [], languages = [], size = "any", mine = false, sort = "popular", page = 1, size_per_page = 6 } = params;
-  const listed = await request<GetClub[]>("/clubs/public", {
-    query: { q: q?.trim() || undefined, order_by: sort === "newest" ? "-created_at" : undefined },
-  });
-  // "Mening klublarim": the public list filtered by my memberships (secret clubs are not in it). [pending backend]
-  const myIds = mine ? new Set((await request<GetMembership[]>("/membership/")).map((m) => m.club_id)) : null;
-  const all = myIds ? listed.filter((c) => myIds.has(c.id)) : listed;
-  const fits = (n: number) => (size === "lt20" ? n < 20 : size === "20to100" ? n >= 20 && n <= 100 : size === "gt100" ? n > 100 : true);
-  const base = all.filter((c) => (genres.length === 0 || c.genres.some((g) => genres.includes(g.slug))) && fits(c.member_count));
-  const byType = (c: GetClub) => types.length === 0 || types.includes(c.club_type as "public" | "private");
-  const byLang = (c: GetClub) => languages.length === 0 || languageCodes(c.language).some((l) => languages.includes(l));
-  const results = base.filter((c) => byType(c) && byLang(c));
-  if (sort === "popular") results.sort((a, b) => b.member_count - a.member_count);
-
-  const totalPages = Math.max(1, Math.ceil(results.length / size_per_page));
-  const current = Math.min(Math.max(1, page), totalPages);
-  const pageItems = results.slice((current - 1) * size_per_page, current * size_per_page);
-  const previews = await Promise.all(
-    pageItems.map((c) => request<GetClubPreview>(`/clubs/${c.id}/preview`).catch(() => undefined)),
-  );
-  const tally = (list: GetClub[], pick: (c: GetClub) => string[]) => {
-    const counts: Record<string, number> = {};
-    for (const c of list) for (const v of pick(c)) counts[v] = (counts[v] ?? 0) + 1;
-    return Object.entries(counts).map(([value, count]) => ({ value, count }));
-  };
-  return {
-    items: pageItems.map((c, i) => toCard(c, previews[i])),
-    page: current,
-    size: size_per_page,
-    total_items: results.length,
-    total_pages: totalPages,
-    facets: {
-      types: tally(base.filter(byLang), (c) => [c.club_type]),
-      languages: tally(base.filter(byType), (c) => languageCodes(c.language)),
+  const { q, types = [], genres = [], languages = [], size = "any", activeThisWeek = false, mine = false, sort = "popular", page = 1, size_per_page = 6 } = params;
+  return request<ClubDiscoveryResult>("/clubs/discover", {
+    // Lists are comma-separated (fastapi-filter `__in` fields).
+    query: {
+      q: q?.trim() || undefined,
+      club_type__in: types.join(",") || undefined,
+      genre__in: genres.join(",") || undefined,
+      language__in: languages.join(",") || undefined,
+      members: size,
+      active_this_week: activeThisWeek || undefined,
+      mine: mine || undefined,
+      sort_by: sort,
+      page,
+      size: size_per_page,
     },
-  };
+    auth: mine,
+  });
 }

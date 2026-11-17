@@ -43,6 +43,7 @@ from src.backend.library.reading_goals.routers.reading_goal import router as rea
 from src.backend.library.shelf.routers.shelf import router as shelf_router
 from src.backend.library.shelf.routers.shelf_item import router as shelf_item_router
 from src.backend.library.reviews.routers.review import router as review_router
+from src.backend.library.reviews.routers.user_reviews import router as user_review_router
 from src.backend.library.reviews.routers.comments import router as review_comments_router
 from src.backend.library.reviews.routers.like import router as review_like_router
 from src.backend.library.progress.routers.reading_period import router as reading_period_router
@@ -52,6 +53,7 @@ from src.backend.library.goodreads_import.routers.goodreads_import import router
 
 from src.backend.clubs.clubs.routers.public import router as clubs_public_router
 from src.backend.clubs.clubs.routers.admin import router as clubs_admin_router
+from src.backend.clubs.clubs.routers.discovery import router as club_discovery_router
 from src.backend.clubs.club_membership.routers.membership import router as membership_router
 from src.backend.clubs.club_membership.routers.requests import router as request_router
 from src.backend.clubs.club_membership.routers.invitation import router as invitation_router
@@ -88,6 +90,7 @@ from src.backend.trust_safety.consent.routers.document import router as document
 from src.backend.trust_safety.consent.routers.consent import router as consent_router
 from src.backend.trust_safety.export.routers.export import router as export_router
 
+from src.backend.notifications.routers.schedule import router as notification_schedule_router
 from src.backend.notifications.routers.preference import router as preference_router
 from src.backend.notifications.routers.notification import router as notification_router
 from src.backend.notifications.routers.push import router as push_subscription_router
@@ -172,7 +175,9 @@ api_v1_router.include_router(librarian_submission_router)
 api_v1_router.include_router(reading_goals_router)
 api_v1_router.include_router(shelf_router)
 api_v1_router.include_router(user_progress_router)
+api_v1_router.include_router(user_review_router)
 api_v1_router.include_router(goodreads_import_router)
+api_v1_router.include_router(club_discovery_router)
 api_v1_router.include_router(clubs_public_router)
 api_v1_router.include_router(clubs_admin_router)
 api_v1_router.include_router(club_analytics_admin_router)
@@ -186,6 +191,7 @@ api_v1_router.include_router(audit_log_admin_router)
 api_v1_router.include_router(document_router)
 api_v1_router.include_router(consent_router)
 api_v1_router.include_router(export_router)
+api_v1_router.include_router(notification_schedule_router)
 api_v1_router.include_router(preference_router)
 api_v1_router.include_router(notification_router)
 api_v1_router.include_router(push_subscription_router)

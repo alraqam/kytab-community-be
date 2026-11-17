@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Check, ChevronRight, ExternalLink, FileUp, Link2, Lock, LogOut, MessageSquare, MoreHorizontal, Pencil, Settings, UserPlus, UserRoundX, Users } from "lucide-react";
+import { Ban, Check, ChevronRight, ExternalLink, FileUp, Heart, Link2, Lock, LogOut, MessageCircle, MessageSquare, MoreHorizontal, Pencil, Settings, UserPlus, UserRoundX, Users } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Container, PageShell } from "@/components/layout";
@@ -18,12 +18,13 @@ import {
   DropdownMenu,
   EmptyState,
   ProgressBar,
+  SpoilerBlock,
   Tag,
   useToast,
   type DropdownItem,
 } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import type { FollowState, GetProfile, MemberRole, ProfileActivity, ProfileOverview, ProfileStats } from "@/lib/api/types";
+import type { FollowState, GetProfile, MemberRole, ProfileActivity, ProfileOverview, ProfileStats, ReviewView } from "@/lib/api/types";
 import { useQuery } from "@/lib/api/use-query";
 import { useSession } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
@@ -361,7 +362,7 @@ function FollowLink({ href, count, label }: { href: string; count: number; label
 function ProfileBody({ overview, profile, stats, self }: { overview: ProfileOverview; profile: GetProfile | null; stats: ProfileStats | null; self: boolean }) {
   const year = new Date().getFullYear();
   const genres = profile?.favorite_genres ?? [];
-  const nothing = !overview.reading.length && !overview.clubs.length && !overview.activity.length;
+  const nothing = !overview.reading.length && !overview.clubs.length && !overview.activity.length && !overview.reviews.length;
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
       <div className="min-w-0 space-y-6">
@@ -410,6 +411,8 @@ function ProfileBody({ overview, profile, stats, self }: { overview: ProfileOver
             </ul>
           </Card>
         )}
+
+        {overview.reviews.length > 0 && <ProfileReviews reviews={overview.reviews} self={self} />}
 
         {overview.activity.length > 0 && (
           <Card padding="md">
@@ -474,6 +477,67 @@ function ProfileBody({ overview, profile, stats, self }: { overview: ProfileOver
         )}
       </aside>
     </div>
+  );
+}
+
+const REVIEWS_SHOWN = 5;
+
+/** The person's book reviews, newest first; spoilers stay hidden until opened (own reviews are open). */
+function ProfileReviews({ reviews, self }: { reviews: ReviewView[]; self: boolean }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? reviews : reviews.slice(0, REVIEWS_SHOWN);
+  return (
+    <Card padding="md">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold text-ink sm:text-2xl">Fikrlari</h2>
+        <span className="text-[0.9375rem] font-semibold text-primary">{reviews.length} ta</span>
+      </div>
+      <ul className="divide-y divide-border">
+        {shown.map((r) => (
+          <ProfileReviewItem key={r.id} review={r} self={self} />
+        ))}
+      </ul>
+      {reviews.length > REVIEWS_SHOWN && (
+        <Button variant="secondary" size="sm" className="mt-4" onClick={() => setAll((v) => !v)}>
+          {all ? "Kamroq ko'rsatish" : "Yana ko'rsatish"}
+        </Button>
+      )}
+    </Card>
+  );
+}
+
+function ProfileReviewItem({ review, self }: { review: ReviewView; self: boolean }) {
+  const [revealed, setRevealed] = useState(self || !review.contains_spoiler);
+  const title = review.work_title ?? "";
+  return (
+    <li className="flex gap-3.5 py-4 first:pt-0 last:pb-0">
+      <Link href={paths.book(review.work_id)} className="shrink-0" title={title}>
+        <BookCover title={title} size="xs" className="h-16 w-11" />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <Link href={paths.book(review.work_id)} className="truncate font-semibold text-ink hover:text-primary">
+            {title}
+          </Link>
+          {review.rating != null && <Stars value={review.rating} />}
+        </div>
+        {review.text &&
+          (revealed ? (
+            <p className="mt-1.5 line-clamp-4 text-[0.9375rem] leading-relaxed whitespace-pre-line text-text">{review.text}</p>
+          ) : (
+            <SpoilerBlock className="mt-2" revealed={false} onReveal={() => setRevealed(true)} revealLabel="Spoyler — ochish" />
+          ))}
+        <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-muted">
+          <span>{formatRelative(review.created_at)}</span>
+          <span className="inline-flex items-center gap-1">
+            <Heart className="size-3.5" aria-hidden /> {review.likes_count}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <MessageCircle className="size-3.5" aria-hidden /> {review.comments_count}
+          </span>
+        </p>
+      </div>
+    </li>
   );
 }
 

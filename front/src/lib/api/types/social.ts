@@ -1,20 +1,17 @@
 /**
- * Phase 7 (feed, notifications, profiles): shapes the backend does not have yet.
- * Fields that the backend already returns keep its names; everything here is
- * served by the mock adapter (see lib/mocks/social.ts) and marked
- * [pending backend] in real.ts.
+ * Phase 7 (feed, notifications, profiles): view models the screens use, built
+ * from backend responses (fields keep the backend's names) or by the mock adapter.
  */
 import type { MemberRole } from "./clubs";
 import type { ISODateTime } from "./common";
 import type { GetNotification, NotificationCategory } from "./notifications";
 import type { FeedItem } from "./profile";
+import type { ReviewView } from "./books";
 
 /* ---------- home feed ---------- */
 
-/** Backend FeedItem plus the spoiler flag reviews have (GetReview.contains_spoiler). [pending backend] */
+/** Backend FeedItem plus the author's full name. */
 export interface FeedItemView extends FeedItem {
-  /** Absent from the real API; the UI then hides the review text until revealed. */
-  contains_spoiler?: boolean;
   actor_fullname?: string | null;
 }
 
@@ -29,9 +26,8 @@ interface ClubActivityBase {
 }
 
 /**
- * Club summaries for the home feed (FR-SOC-02). There is no backend endpoint
- * yet. Gated text never arrives: `body` is null when `locked` is true.
- * [pending backend]
+ * Club summaries for the home feed (FR-SOC-02, GET /feed/clubs). Gated text never
+ * arrives: `body` is null when `locked` is true.
  */
 export type ClubActivityItem =
   | (ClubActivityBase & {
@@ -126,7 +122,7 @@ export interface CurrentReading {
   updated_at?: string | null;
 }
 
-/** Home hero + sidebar. [pending backend: unread counts, personal progress] */
+/** Home hero + sidebar (GET /feed/summary). */
 export interface HomeSummary {
   /**
    * The "O'qiyapman" shelf plus the books the user's clubs are reading, each book once, in
@@ -143,7 +139,7 @@ export interface HomeSummary {
 
 /**
  * Backend notification plus what the design shows. The extra fields are
- * optional so real responses fit as they are. [pending backend: actor, gating]
+ * optional so mock and real responses fit.
  */
 export interface NotificationView extends GetNotification {
   actor_id?: number | null;
@@ -172,19 +168,16 @@ export type NotificationRowKey =
   | "polls"
   | "join_requests";
 
-/**
- * Backend categories behind each row. Rows with no category yet are kept by
- * the mock store only. [pending backend: replies, milestone_opened, join_requests]
- */
+/** Backend categories behind each row. */
 export const NOTIFICATION_ROW_CATEGORIES: Record<NotificationRowKey, NotificationCategory[]> = {
   invites: ["club_invite", "join_approval"],
   mentions: ["mention"],
-  replies: [],
-  milestone_opened: ["discussion_prompt"],
+  replies: ["reply"],
+  milestone_opened: ["milestone_opened", "discussion_prompt"],
   milestone_deadline: ["milestone_date_reached"],
   events: ["event_reminder"],
   polls: ["poll_opening", "poll_closing"],
-  join_requests: [],
+  join_requests: ["join_request"],
 };
 
 export interface ChannelSet {
@@ -207,15 +200,14 @@ export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface NotificationSettings {
   muted_all: boolean;
-  /** [pending backend] */
   quiet_hours: { enabled: boolean; start: string; end: string };
   channels: Record<NotificationRowKey, ChannelSet>;
   clubs: ClubNotificationSetting[];
   digest: {
     frequency: "daily" | "weekly";
-    /** 0 = Monday … 6 = Sunday. [pending backend] */
+    /** 0 = Monday … 6 = Sunday. */
     day: Weekday;
-    /** "HH:MM". [pending backend] */
+    /** "HH:MM" in the user's time zone. */
     time: string;
   };
 }
@@ -284,13 +276,15 @@ export type ProfileActivity =
       club_name: string;
     };
 
-/** Everything below the profile hero. [pending backend: all but own clubs] */
+/** Everything below the profile hero. */
 export interface ProfileOverview {
   clubs: ProfileClub[];
   reading: ProfileReading[];
   finished: ProfileBook[];
   finished_total: number;
   activity: ProfileActivity[];
+  /** The person's book reviews, newest first. */
+  reviews: ReviewView[];
 }
 
 /** A person in a followers / following list. */
@@ -303,10 +297,10 @@ export interface FollowUser {
   follow_state: FollowState;
 }
 
-/** Public profiles: none → following. Followers-only and private: none → requested → following after approval. [pending backend] */
+/** Public profiles: none → following. Followers-only and private: none → requested → following after approval. */
 export type FollowState = "none" | "requested" | "following";
 
-/** Someone asking to follow the signed-in user. [pending backend] */
+/** Someone asking to follow the signed-in user. */
 export interface FollowRequest {
   id: number;
   user_id: number;
