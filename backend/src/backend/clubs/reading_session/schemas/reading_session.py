@@ -26,7 +26,7 @@ class GetReadingSession(BaseModel):
     work_title: str | None = None
     deadline: datetime
     status: ReadingSessionStatus
-    created_by_id: int
+    created_by_id: int | None = None
     created_by_username: str | None = None
     completed_at: datetime | None
     created_at: datetime
@@ -99,7 +99,7 @@ class GetDiscussionPrompt(BaseModel):
     id: int
     milestone_id: int
     milestone_label: str | None = None
-    created_by_id: int
+    created_by_id: int | None = None
     created_by_username: str | None = None
     text: str
     created_at: datetime

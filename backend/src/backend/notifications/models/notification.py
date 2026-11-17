@@ -1,4 +1,5 @@
-from sqlalchemy import Column, BigInteger, ForeignKey, String, Boolean, Text, DateTime, UniqueConstraint, Integer, select
+from sqlalchemy import Column, BigInteger, ForeignKey, String, Boolean, Text, DateTime, UniqueConstraint, Integer, select, \
+    Index, text
 from sqlalchemy.orm import column_property
 
 from src.backend.clubs.clubs.models.club import Club
@@ -41,6 +42,9 @@ class NotificationPreference(Base, IntIdMixin, TimeActionMixin):
 
     __table_args__ = (
         UniqueConstraint("user_id", "club_id", "category", name="uq_user_club_category_preference"),
+        # NULLs never collide in the constraint above, so general preferences need their own index.
+        Index("uq_user_category_general_preference", "user_id", "category", unique=True,
+              postgresql_where=text("club_id IS NULL")),
     )
 
 

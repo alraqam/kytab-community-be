@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.identity.auth.exceptions.auth import SessionNotFoundError, NotSessionOwnerError
@@ -41,7 +43,7 @@ class SessionManager:
             self,
             user: User
     ) -> list[Session]:
-        """Lists a user's active (non-revoked) sessions.
+        """Lists a user's active sessions (not revoked and not expired).
 
         Args:
             user: User whose sessions are being listed.
@@ -49,8 +51,9 @@ class SessionManager:
         Returns:
             List of active Session instances belonging to the user.
         """
+        now = datetime.now(timezone.utc)
         sessions = await self.session_repo.get_user_active_sessions(user.id)
-        return sessions
+        return [session for session in sessions if session.expires_at > now]
 
     async def revoke(
             self,

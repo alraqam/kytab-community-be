@@ -17,7 +17,7 @@ export interface GetReadingSession {
   work_title: string | null;
   deadline: ISODateTime;
   status: ReadingSessionStatus;
-  created_by_id: number;
+  created_by_id: number | null;
   created_by_username: string | null;
   completed_at: ISODateTime | null;
   created_at: ISODateTime;
@@ -62,7 +62,7 @@ export interface GetDiscussionPrompt {
   id: number;
   milestone_id: number;
   milestone_label: string | null;
-  created_by_id: number;
+  created_by_id: number | null;
   created_by_username: string | null;
   text: string;
   created_at: ISODateTime;

@@ -19,7 +19,7 @@ class GetAnnouncement(BaseModel):
     """Response payload representing an announcement."""
 
     id: int
-    created_by_id: int
+    created_by_id: int | None = None
     created_by_username: str | None = None
     title: str
     body: str

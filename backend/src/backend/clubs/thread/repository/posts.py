@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import select, and_, desc
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -70,7 +70,7 @@ class PostRepository:
         for field, value in updates.items():
             if value is not None:
                 setattr(post, field, value)
-        post.updated_at = datetime.now()
+        post.updated_at = datetime.now(timezone.utc)
         await self.session.flush()
 
     async def delete_post(

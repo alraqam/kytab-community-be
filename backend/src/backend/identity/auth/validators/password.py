@@ -15,6 +15,8 @@ def validate_password(value):
     Raises:
         WeakPasswordError: When any strength requirement is not met.
     """
+    if not isinstance(value, str):
+        raise WeakPasswordError("The password must be a string")
     if len(value) < 8:
         raise WeakPasswordError("The password must contain at least 8 characters")
     if not re.search(r"[A-ZА-Я]", value):

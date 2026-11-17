@@ -1,5 +1,4 @@
-from datetime import datetime
-
+from datetime import datetime, timezone
 from sqlalchemy import Column, BigInteger, ForeignKey, String, Text, DateTime, event, select
 from sqlalchemy.orm import column_property
 
@@ -18,7 +17,7 @@ class AuditLog(Base, IntIdMixin):
     object_type = Column(String(100), nullable=False)
     object_id = Column(BigInteger, nullable=False)
     details = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.now)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 AuditLog.actor_username = column_property(
     select(User.username).where(User.id == AuditLog.actor_id).correlate_except(User).scalar_subquery()

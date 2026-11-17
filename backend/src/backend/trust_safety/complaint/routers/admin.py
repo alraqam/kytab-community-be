@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query, status
 from fastapi_filter import FilterDepends
 from fastapi_utils.cbv import cbv
 
-from src.backend.catalog.books.schemas import PageRequest, PageResult
+from src.backend.catalog.books.schemas import MAX_PAGE_SIZE, PageRequest, PageResult
 
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.dependencies.user import is_staff
@@ -127,7 +127,7 @@ class ComplaintAdminRouter:
             filters: ComplaintFilter = FilterDepends(ComplaintFilter),
             club_id: int | None = None,
             page: int = Query(default=1, ge=1),
-            size: int = Query(default=50, ge=1, le=200),
+            size: int = Query(default=50, ge=1, le=MAX_PAGE_SIZE),
     ):
         """Lists one page of complaints; `club_id` keeps complaints about the club or posts in its threads."""
         return await self.manager.get_complaints(filters, PageRequest(page=page, size=size), club_id)

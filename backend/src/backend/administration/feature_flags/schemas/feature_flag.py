@@ -22,7 +22,7 @@ class GetFeatureFlag(BaseModel):
     """Response payload representing a feature flag."""
 
     id: int
-    created_by_id: int
+    created_by_id: int | None = None
     created_by_username: str | None = None
     key: str
     name: str

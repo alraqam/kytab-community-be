@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.core.redis import redis_client
 from src.backend.identity.auth.exceptions.auth import TwoFactorAlreadyEnabledError, TwoFactorNotEnabledError, \
     TwoFactorSetupNotStartedError, InvalidTwoFactorCodeError, InvalidUsernameOrPasswordError
 from src.backend.identity.auth.models.auth import User
@@ -8,6 +9,8 @@ from src.backend.identity.auth.schemas.auth import TwoFactorSetup
 from src.backend.identity.auth.services.security import PasswordService, hash_token
 from src.backend.identity.auth.services.two_factor import TOTPService, generate_recovery_codes
 from src.backend.identity.users.repository.user import UserRepository
+
+TOTP_REPLAY_TTL_SECONDS = 120
 
 
 class TwoFactorManager:
@@ -129,7 +132,11 @@ class TwoFactorManager:
             True if the code is valid, False otherwise.
         """
         if user.totp_secret and self.totp_service.verify(user.totp_secret, code):
-            return True
+            # Single use (ASVS 2.8.4): remember the code for longer than its validity window
+            # (current step ±1 = up to 90 s), so it cannot be replayed.
+            return bool(await redis_client.set(
+                f"totp-used:{user.id}:{code}", "1", nx=True, ex=TOTP_REPLAY_TTL_SECONDS
+            ))
 
         code_hash = hash_token(code)
         recovery_codes = await self.recovery_code_repo.get_unused_by_user(user.id)

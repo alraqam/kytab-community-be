@@ -4,7 +4,8 @@ from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.dependencies.user import is_staff
 from src.backend.catalog.books.models.book import Work
 from src.backend.library.reviews.dependencies.review import is_review_owner
-from src.backend.library.reviews.exceptions.review import ReviewNotFound, EmptyReviewError
+from src.backend.library.reviews.exceptions.review import ReviewNotFound, EmptyReviewError, \
+    ReviewAlreadyExistsError
 from src.backend.library.reviews.filters.review import ReviewFilter
 from src.backend.library.reviews.models.review import Review
 from src.backend.library.reviews.repositories.review import ReviewRepository
@@ -40,9 +41,14 @@ class ReviewManager:
 
         Raises:
             EmptyReviewError: When the review has neither a rating nor text.
+            ReviewAlreadyExistsError: When the user has already reviewed this work.
         """
         if not request.rating and not request.text:
             raise EmptyReviewError("Review should contain either rating or text")
+
+        # One review (and so one rating) per reader per work; editing goes through update.
+        if await self.review_repo.get_user_review_for_work(work.id, user.id):
+            raise ReviewAlreadyExistsError("You have already reviewed this book")
 
         result = await self.review_repo.create_review(
             work_id=work.id,

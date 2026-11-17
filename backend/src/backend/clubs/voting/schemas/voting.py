@@ -28,7 +28,7 @@ class GetVotingPoll(BaseModel):
     id: int
     club_id: int
     club_name: str | None = None
-    created_by_id: int
+    created_by_id: int | None = None
     created_by_username: str | None = None
     title: str | None = None
     description: str | None = None

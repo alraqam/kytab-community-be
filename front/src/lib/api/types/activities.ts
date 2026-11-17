@@ -7,7 +7,7 @@ export interface GetVotingPoll {
   id: number;
   club_id: number;
   club_name: string | null;
-  created_by_id: number;
+  created_by_id: number | null;
   created_by_username: string | null;
   title?: string | null;
   description?: string | null;
@@ -56,7 +56,7 @@ export interface CreateClubEvent {
 export interface GetClubEvent extends CreateClubEvent {
   id: number;
   club_id: number;
-  created_by_id: number;
+  created_by_id: number | null;
   created_by_username: string | null;
   created_at: ISODateTime;
   updated_at: ISODateTime;

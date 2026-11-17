@@ -18,6 +18,7 @@ from src.backend.library.goodreads_import.parsers.goodreads_csv import Goodreads
 from src.backend.library.goodreads_import.repository.goodreads_import import GoodreadsImportRowRepository
 from src.backend.library.goodreads_import.schemas.goodreads_import import GoodreadsImportRowStatus
 from src.backend.library.progress.repositories.reading_period import ReadingPeriodRepository
+from src.backend.library.reviews.exceptions.review import ReviewAlreadyExistsError
 from src.backend.library.reviews.managers.review import ReviewManager
 from src.backend.library.reviews.schemas.review import CreateReview
 from src.backend.library.shelf.exceptions.shelf import WorkAlreadyInShelfError
@@ -110,11 +111,14 @@ class GoodreadsImportManager:
             await self.session.commit()
 
         if row.rating or row.review:
-            await self.review_manager.create_review(
-                user,
-                work,
-                CreateReview(rating=row.rating, text=row.review, contains_spoiler=False),
-            )
+            try:
+                await self.review_manager.create_review(
+                    user,
+                    work,
+                    CreateReview(rating=row.rating, text=row.review, contains_spoiler=False),
+                )
+            except ReviewAlreadyExistsError:
+                pass  # the reader already reviewed this book here; keep their existing review
 
         return True
 

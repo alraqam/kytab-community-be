@@ -45,7 +45,7 @@ class GetClubEvent(BaseModel):
     timezone: str
     location_text: str | None = None
     meeting_url: str | None = None
-    created_by_id: int
+    created_by_id: int | None = None
     created_by_username: str | None = None
     created_at: datetime
     updated_at: datetime

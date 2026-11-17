@@ -39,7 +39,7 @@ class GetConsent(BaseModel):
     """Response payload representing a consent record."""
 
     id: int
-    user_id: int
+    user_id: int | None = None
     username: str | None = None
     document_id: int
     document_type: DocumentType | None = None

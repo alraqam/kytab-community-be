@@ -16,7 +16,7 @@ class ReadingSession(Base, IntIdMixin, TimeActionMixin):
     work_id = Column(BigInteger, ForeignKey("works.id", ondelete="CASCADE"), nullable=False)
     deadline = Column(DateTime, nullable=False)
     status = Column(String(20), nullable=False, default="active")
-    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     completed_at = Column(DateTime, nullable=True)
 
 class Milestone(Base, IntIdMixin, TimeActionMixin):
@@ -51,7 +51,7 @@ class DiscussionPrompt(Base, IntIdMixin, TimeActionMixin):
     __tablename__ = "discussion_prompts"
 
     milestone_id = Column(BigInteger, ForeignKey("milestones.id", ondelete="CASCADE"), nullable=False)
-    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     text = Column(String(512), nullable=False)
 
 ReadingSession.club_name = column_property(

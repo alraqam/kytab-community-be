@@ -21,7 +21,7 @@ class ConsentRecords(Base, IntIdMixin, TimeActionMixin):
 
     __tablename__ = "consent_records"
 
-    user_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=False)
+    user_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     document_id = Column(BigInteger, ForeignKey("legal_documents.id", ondelete="SET NULL"), nullable=False)
 
     __table_args__ = (

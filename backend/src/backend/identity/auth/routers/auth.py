@@ -49,7 +49,11 @@ class AuthRouter:
             form_data: OAuth2PasswordRequestForm = Depends()
     ):
         """Authenticates a user and returns an access/refresh token pair."""
-        rate_limit_key = f"{request.client.host}:{form_data.username}"
+        # Key on the account itself, so case/spacing variants or switching between username
+        # and email share one lockout counter.
+        known_user = await self.manager.find_user_for_login(form_data.username)
+        identity = f"user:{known_user.id}" if known_user else form_data.username.strip().lower()
+        rate_limit_key = f"{request.client.host}:{identity}"
         await login_limiter.check(rate_limit_key)
         try:
             response = await self.manager.login(form_data.username, form_data.password, request)
@@ -134,7 +138,7 @@ class AuthRouter:
         except ExpiredSignatureError:
             raise LinkExpiredError("Verification link expired")
         except JWTError:
-            raise InvalidTokenError(400, "Invalid verification token")
+            raise InvalidTokenError("Invalid verification token")
 
         await self.user_manager.update_verification(
             user_id,

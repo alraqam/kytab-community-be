@@ -10,7 +10,7 @@ class FeatureFlag(Base, IntIdMixin, TimeActionMixin):
 
     __tablename__ = "feature_flags"
 
-    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     key = Column(String(100), nullable=False, unique=True)
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)

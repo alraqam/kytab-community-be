@@ -38,7 +38,7 @@ export interface CreateLibrarianSubmission {
 /** catalog/librarian GetLibrarianSubmission */
 export interface GetLibrarianSubmission {
   id: number;
-  submitted_by_id: number;
+  submitted_by_id: number | null;
   submitted_by_username: string | null;
   title: string;
   language: string;

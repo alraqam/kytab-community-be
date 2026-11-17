@@ -5,7 +5,9 @@ import type { GetBlocked, GetSession, TwoFactorRecoveryCodes, TwoFactorSetup } f
 /** Account settings against the FastAPI backend. */
 export const realAccountApi: AccountApi = {
   updateInfo: (body) => request("/auth/info", { method: "PUT", body }),
-  changePassword: (body) => request("/auth/password", { method: "PUT", body }),
+  // The backend signs out every other session; session_id keeps this device signed in.
+  changePassword: (body) =>
+    request("/auth/password", { method: "PUT", body: { ...body, session_id: tokens.sessionId } }),
   async deleteAccount() {
     await request("/auth/delete", { method: "DELETE" });
     tokens.clear();

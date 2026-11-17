@@ -1,6 +1,7 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import Column, String, Text, Boolean, Integer, ForeignKey, DateTime, UniqueConstraint, select
+from sqlalchemy import Column, String, Text, Boolean, Integer, ForeignKey, DateTime, UniqueConstraint, select, \
+    Index, func
 from sqlalchemy.orm import column_property
 
 from src.backend.core.models import IntIdMixin, TimeActionMixin, Base
@@ -25,6 +26,11 @@ class User(Base, IntIdMixin, TimeActionMixin):
     totp_secret = Column(Text, nullable=True)
     is_2fa_enabled = Column(Boolean, nullable=False, default=False)
 
+    __table_args__ = (
+        # Emails are case-insensitive: "A@x.com" and "a@x.com" are the same account.
+        Index("uq_users_email_lower", func.lower(email), unique=True),
+    )
+
 class Session(Base, IntIdMixin, TimeActionMixin):
     """ORM model representing a user's login session tied to a hashed refresh token."""
 
@@ -34,7 +40,7 @@ class Session(Base, IntIdMixin, TimeActionMixin):
     refresh_token_hash = Column(Text, nullable=False, unique=True)
     device_label = Column(String(512), nullable=True)
     ip_address = Column(Text, nullable=True)
-    last_active_at = Column(DateTime(timezone=True), default=datetime.now())
+    last_active_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     expires_at = Column(DateTime(timezone=True), nullable=False)
     revoked_at = Column(DateTime(timezone=True), nullable=True)
 

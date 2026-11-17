@@ -42,6 +42,10 @@ class EditionManager:
         if not work:
             raise WorkNotFoundError("Work not found")
 
+        if request.is_primary:
+            # Only one primary edition per work: the new one replaces the old.
+            await self.edition_repo.clear_primary(request.work_id)
+
         edition = await self.edition_repo.create_edition(
             work_id=request.work_id,
             title=request.title,
@@ -76,6 +80,9 @@ class EditionManager:
             EditionNotFoundError: When no edition with the given ID exists.
         """
         edition = await self.get_edition_by_id(edition_id)
+        if request.is_primary:
+            # Only one primary edition per work: this one replaces the old.
+            await self.edition_repo.clear_primary(edition.work_id, except_edition_id=edition.id)
         await self.edition_repo.update_edition(
             edition,
             title=request.title,

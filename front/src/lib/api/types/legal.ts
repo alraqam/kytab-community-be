@@ -15,7 +15,7 @@ export interface GetLegalDocument {
 
 export interface GetConsent {
   id: number;
-  user_id: number;
+  user_id: number | null;
   username: string | null;
   document_id: number;
   document_type: DocumentType | null;

@@ -81,7 +81,12 @@ class TwoFactorRouter:
             payload: TwoFactorVerify
     ):
         """Completes a pending login by verifying a TOTP or recovery code."""
-        rate_limit_key = f"{request.client.host}:{payload.pre_auth_token}"
+        # Key on the account, not the pre-auth token: a fresh login must not reset the lockout.
+        try:
+            subject = self.auth_manager.token_service.decode(payload.pre_auth_token).get("sub")
+        except InvalidTokenError:
+            subject = None
+        rate_limit_key = f"user:{subject}" if subject else f"ip:{request.client.host}"
         await two_factor_verify_limiter.check(rate_limit_key)
         try:
             response = await self.auth_manager.verify_two_factor(payload.pre_auth_token, payload.code, request)

@@ -64,12 +64,25 @@ class UserBase(BaseModel):
             raise InvalidUsernameError("Username must consist of letters and numbers")
         return value.lower()
 
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        """Stores emails lowercased so "A@x.com" and "a@x.com" are the same account.
+
+        Args:
+            value: Validated email address.
+
+        Returns:
+            The email lowercased.
+        """
+        return value.lower()
+
 
 class UserRegister(UserBase):
     """Request payload for registering a new user; validates password strength on input."""
 
     password: str
-    fullname: str
+    fullname: str = Field(min_length=1, max_length=512)
 
     @field_validator("password", mode="before")
     @classmethod
@@ -88,10 +101,12 @@ class ChangeUserPassword(BaseModel):
     """Request payload for changing the user's password; validates the new password on input.
 
     old_password may be omitted only by users without a password yet (Google/Apple sign-ups).
+    All other sessions are signed out; session_id (from the login response) keeps the caller's own one.
     """
 
     old_password: str | None = None
     new_password: str
+    session_id: int | None = None
 
     @field_validator("new_password", mode="before")
     @classmethod

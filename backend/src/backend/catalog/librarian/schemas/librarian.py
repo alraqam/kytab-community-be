@@ -28,7 +28,7 @@ class GetLibrarianSubmission(BaseModel):
     """Librarian submission data returned in API responses."""
 
     id: int
-    submitted_by_id: int
+    submitted_by_id: int | None = None
     submitted_by_username: str | None = None
     title: str
     language: str

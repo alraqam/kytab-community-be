@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from google.api_core.datetime_helpers import utcnow
-from sqlalchemy import select, insert, exists
+from sqlalchemy import select, insert, exists, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.catalog.books.schemas import PageRequest
@@ -63,7 +63,7 @@ class UserRepository:
         Returns:
             User instance if found, None otherwise.
         """
-        stmt = select(User).where(User.email == email)
+        stmt = select(User).where(func.lower(User.email) == email.strip().lower())
         result = await self.session.execute(stmt)
         user = result.scalar_one_or_none()
         return user
@@ -298,7 +298,7 @@ class UserRepository:
         Returns:
             True if the email exists for another user; False otherwise.
         """
-        condition = (User.email == email)
+        condition = (func.lower(User.email) == email.strip().lower())
         if user_id:
             condition = condition & (User.id != user_id)
         stmt = select(exists().where(condition))

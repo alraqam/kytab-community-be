@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query, status
 from fastapi_filter import FilterDepends
 from fastapi_utils.cbv import cbv
 
-from src.backend.catalog.books.schemas import PageRequest, PageResult
+from src.backend.catalog.books.schemas import MAX_PAGE_SIZE, PageRequest, PageResult
 
 from src.backend.clubs.clubs.dependencies.club import get_club_manager, get_managed_club_or_404, get_club_or_404
 from src.backend.clubs.clubs.filters.club import ClubFilter
@@ -75,7 +75,7 @@ class ClubAdminRouter:
             self,
             filters: ClubFilter = FilterDepends(ClubFilter),
             page: int = Query(default=1, ge=1),
-            size: int = Query(default=50, ge=1, le=200),
+            size: int = Query(default=50, ge=1, le=MAX_PAGE_SIZE),
     ):
         """Lists one page of clubs, optionally filtered and sorted. Platform moderators only see clubs assigned to them."""
         clubs, total = await self.manager.get_all_clubs(filters, PageRequest(page=page, size=size), self.user)

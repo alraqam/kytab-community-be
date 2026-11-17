@@ -1,24 +1,65 @@
 from datetime import datetime, timezone, timedelta
 
-from sqlalchemy import delete, and_
+from sqlalchemy import delete, and_, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.celery_app import celery_app
+from src.backend.clubs.club_membership.models.membership import ClubMembership
+from src.backend.clubs.club_membership.schemas.membership import MemberRole
+from src.backend.clubs.clubs.models.club import Club
 from src.backend.core.task import task_session
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.exceptions.user import UserDeletionError
 
+DELETION_GRACE_DAYS = 30
+
+
+async def _hand_over_owned_clubs(session: AsyncSession, leaving_user_ids: list[int]) -> None:
+    """Passes each club owned by an erased user to a successor so the club and its content survive.
+
+    The successor is the longest-standing club moderator, or, without one, the longest-standing
+    member. A club with nobody else in it is left alone and goes with its owner.
+
+    Args:
+        session: Async SQLAlchemy session.
+        leaving_user_ids: IDs of the users about to be erased.
+    """
+    clubs = (await session.execute(select(Club).where(Club.owner_id.in_(leaving_user_ids)))).scalars().all()
+    for club in clubs:
+        for role in (MemberRole.club_moderator, MemberRole.member):
+            successor = await session.scalar(
+                select(ClubMembership)
+                .where(
+                    ClubMembership.club_id == club.id,
+                    ClubMembership.role == role,
+                    ClubMembership.user_id.not_in(leaving_user_ids),
+                )
+                .order_by(ClubMembership.created_at, ClubMembership.id)
+                .limit(1)
+            )
+            if successor:
+                club.owner_id = successor.user_id
+                successor.role = MemberRole.club_owner
+                break
+    await session.flush()
+
+
 async def _delete_user_account():
     try:
         async with task_session() as session:
-            await session.execute(
-                delete(User)
-                .where(
+            due_ids = list((await session.execute(
+                select(User.id).where(
                     and_(
                         User.is_deleted == True,
-                        User.deleted_at + timedelta(days=30) <= datetime.now(timezone.utc)
+                        User.deleted_at + timedelta(days=DELETION_GRACE_DAYS) <= datetime.now(timezone.utc),
                     )
                 )
-            )
+            )).scalars().all())
+            if not due_ids:
+                return
+
+            await _hand_over_owned_clubs(session, due_ids)
+            await session.execute(delete(User).where(User.id.in_(due_ids)))
             await session.commit()
     except Exception as e:
         raise UserDeletionError(f"Error user deletion: {e}")

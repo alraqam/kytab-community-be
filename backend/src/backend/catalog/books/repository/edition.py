@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.catalog.books.filters.book import EditionFilter
@@ -100,6 +100,23 @@ class EditionRepository:
         for field, value in updates.items():
             if value is not None:
                 setattr(edition, field, value)
+        await self.session.flush()
+
+    async def clear_primary(
+            self,
+            work_id: int,
+            except_edition_id: int | None = None,
+    ) -> None:
+        """Unsets is_primary on the work's editions (except one), so a new primary can be set.
+
+        Args:
+            work_id: ID of the work whose primary edition is being replaced.
+            except_edition_id: Edition to leave untouched, or None to clear all.
+        """
+        stmt = update(Edition).where(Edition.work_id == work_id, Edition.is_primary.is_(True))
+        if except_edition_id is not None:
+            stmt = stmt.where(Edition.id != except_edition_id)
+        await self.session.execute(stmt.values(is_primary=False))
         await self.session.flush()
 
     async def delete_edition(

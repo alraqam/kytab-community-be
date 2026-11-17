@@ -11,7 +11,7 @@ class LibrarianSubmission(Base, IntIdMixin, TimeActionMixin):
 
     __tablename__ = "librarian_submission"
 
-    submitted_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=False)
+    submitted_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     title = Column(String(512), nullable=False)
     language = Column(String(100), nullable=False)
     author_name = Column(String(512), nullable=False)

@@ -10,7 +10,7 @@ class Announcement(Base, IntIdMixin, TimeActionMixin):
 
     __tablename__ = "announcements"
 
-    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     title = Column(String(255), nullable=False)
     body = Column(Text, nullable=False)
     is_published = Column(Boolean, nullable=False, default=False)

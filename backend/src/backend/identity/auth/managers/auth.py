@@ -110,19 +110,50 @@ class AuthManager:
             UnverifiedUserError: When the user's email has not been verified.
             InactiveUserError: When the user has been suspended.
         """
-        if "@" in username:
-            user = await self.user_repo.get_user_by_email(username.strip())
-        else:
-            user = await self.user_repo.get_user_by_username(username.strip().lower())
-        if not user:
+        user = await self.find_user_for_login(username)
+        # Password first: an unverified/suspended status must not reveal that the account exists.
+        if not user or not self.password_service.verify(password, user.hashed_password):
             raise InvalidUsernameOrPasswordError("Invalid username or password")
 
         if not user.is_verified:
             raise UnverifiedUserError("Please verify your email before logging in")
 
-        if not self.password_service.verify(password, user.hashed_password):
-            raise InvalidUsernameOrPasswordError("Invalid username or password")
+        return await self._complete_sign_in(user, request)
 
+    async def find_user_for_login(
+            self,
+            username: str
+    ) -> User | None:
+        """Resolves the login identifier (username or email, any case, surrounding spaces ignored).
+
+        Args:
+            username: Username or email address as typed by the user.
+
+        Returns:
+            Matching User, or None.
+        """
+        identifier = username.strip().lower()
+        if "@" in identifier:
+            return await self.user_repo.get_user_by_email(identifier)
+        return await self.user_repo.get_user_by_username(identifier)
+
+    async def _complete_sign_in(
+            self,
+            user: User,
+            request
+    ) -> Token | TwoFactorRequired:
+        """Finishes a first-factor sign-in (password or OAuth): asks for the 2FA code when enabled.
+
+        Args:
+            user: User who passed the first factor.
+            request: Incoming Request, used for the new session.
+
+        Returns:
+            Token pair, or TwoFactorRequired when the account has two-factor authentication enabled.
+
+        Raises:
+            InactiveUserError: When the user has been suspended.
+        """
         if not user.is_active:
             raise InactiveUserError("Your account has been suspended")
 
@@ -199,7 +230,7 @@ class AuthManager:
         oauth_account = await self.oauth_account_repo.get_by_provider_subject(provider, claims["sub"])
         if oauth_account:
             user = await self.user_repo.get_user_by_id(oauth_account.user_id)
-            return await self._issue_tokens(user, request)
+            return await self._complete_sign_in(user, request)
 
         email = claims.get("email")
         email_verified = claims.get("email_verified")
@@ -208,13 +239,14 @@ class AuthManager:
         if not email or not email_verified:
             raise OAuthEmailNotVerifiedError("OAuth provider did not report a verified email")
 
+        email = email.strip().lower()
         user = await self.user_repo.get_user_by_email(email)
         if not user:
             user = await self._create_oauth_user(email, claims.get("name"))
 
         await self.oauth_account_repo.create(user.id, provider, claims["sub"])
         await self.session.commit()
-        return await self._issue_tokens(user, request)
+        return await self._complete_sign_in(user, request)
 
     async def _create_oauth_user(
             self,
@@ -343,7 +375,9 @@ class AuthManager:
             raise InvalidTokenError("Invalid Credentials")
 
         user = await self.user_repo.get_user_by_id(int(payload.get("sub")))
-        if not user:
+        # A soft-deleted account is hidden until the user signs in again (which restores it),
+        # so an access token issued before deletion must stop working.
+        if not user or user.is_deleted:
             raise InvalidTokenError("Invalid Credentials")
 
         if not user.is_active:
@@ -409,10 +443,7 @@ class AuthManager:
         Raises:
             InvalidTokenError: When the token is invalid, not a refresh token, or has no matching session.
         """
-        try:
-            payload = self.token_service.decode(token)
-        except jwt.PyJWTError:
-            raise InvalidTokenError("Invalid token")
+        payload = self.token_service.decode(token)  # raises InvalidTokenError on a bad token
 
         if not payload.get("is_refresh"):
             raise InvalidTokenError("Invalid token")
@@ -448,6 +479,10 @@ class AuthManager:
             user,
             hashed_password
         )
+        # End every other session (ASVS V3.3); the caller's own session is kept when it sends its session_id.
+        for active in await self.session_repo.get_user_active_sessions(user.id):
+            if active.id != request.session_id:
+                await self.session_repo.delete(active)
         await self.session.commit()
 
 
@@ -498,17 +533,24 @@ class AuthManager:
 
             username_changed_at = datetime.now(timezone.utc)
 
-        user_email = await self.user_repo.exists_email(str(request.email), user.id)
+        new_email = str(request.email).lower()
+        user_email = await self.user_repo.exists_email(new_email, user.id)
         if user_email:
             raise EmailAlreadyExists("Email already exists")
 
+        email_changed = new_email != user.email.lower()
         await self.user_repo.update(
             user=user,
             username=request.username,
-            email=str(request.email),
+            email=new_email,
             username_changed_at=username_changed_at,
         )
+        if email_changed:
+            # FR-ACC-01: a new address is unverified until its owner confirms it.
+            await self.user_repo.update_verification(user, False)
         await self.session.commit()
+        if email_changed:
+            send_verification_email.delay(new_email, create_verification_token(user.id))
 
     async def forgot_password(
             self,
@@ -540,9 +582,7 @@ class AuthManager:
         Returns:
             Confirmation message; the same whether or not the email exists.
         """
-        user = await self.user_repo.get_user_by_email(request.email)
-        if not user:
-            user = await self.user_repo.get_user_by_username(request.email.lower())
+        user = await self.find_user_for_login(request.email)
         if user and not user.is_verified:
             token = create_verification_token(user.id)
             send_verification_email.delay(user.email, token)

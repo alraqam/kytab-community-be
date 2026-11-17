@@ -1,4 +1,5 @@
-from sqlalchemy import Column, String, Text, Integer, Boolean, BigInteger, ForeignKey, UniqueConstraint, and_, select
+from sqlalchemy import Column, String, Text, Integer, Boolean, BigInteger, ForeignKey, UniqueConstraint, and_, select, \
+    Index, text
 from sqlalchemy.orm import column_property, relationship
 
 from src.backend.core.models import IntIdMixin, TimeActionMixin, Base
@@ -34,6 +35,11 @@ class Edition(Base, IntIdMixin, TimeActionMixin):
     google_books_id = Column(String(512), nullable=False, unique=True)
     open_library_id = Column(String(512), nullable=False, unique=True)
     is_primary = Column(Boolean, nullable=False, default=False)
+
+    __table_args__ = (
+        # At most one primary edition per work (Work.cover_url reads it as a scalar).
+        Index("uq_edition_primary_per_work", "work_id", unique=True, postgresql_where=text("is_primary")),
+    )
 
 Work.cover_url = column_property(
     select(Edition.cover_url)

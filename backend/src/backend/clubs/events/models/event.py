@@ -11,7 +11,7 @@ class ClubEvent(Base, IntIdMixin, TimeActionMixin):
     __tablename__ = "events"
 
     club_id = Column(BigInteger, ForeignKey("clubs.id", ondelete="CASCADE"), nullable=False)
-    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     title = Column(String(100), nullable=False)
     description = Column(String(512), nullable=True)
     start_at = Column(DateTime(timezone=True), nullable=False)

@@ -13,7 +13,7 @@ class VotingPoll(Base, IntIdMixin, TimeActionMixin):
     __tablename__ = "voting_polls"
 
     club_id = Column(BigInteger, ForeignKey("clubs.id", ondelete="CASCADE"), nullable=False)
-    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     title = Column(String(100), nullable=True)
     description = Column(String(300), nullable=True)
     closes_at = Column(DateTime, nullable=False)

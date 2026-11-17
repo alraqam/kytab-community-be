@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from datetime import timedelta, datetime
+from datetime import timedelta, datetime, timezone
 
 from jose import jwt, JWTError
 from passlib.hash import argon2
@@ -30,7 +30,7 @@ class TokenService:
         payload = {
             "sub": sub,
             "is_refresh": is_refresh,
-            "exp": datetime.now() + exp,
+            "exp": datetime.now(timezone.utc) + exp,
             "jti": secrets.token_hex(16)
         }
         return jwt.encode(
@@ -54,7 +54,7 @@ class TokenService:
         payload = {
             "sub": sub,
             "two_factor_pending": True,
-            "exp": datetime.now() + timedelta(minutes=5)
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5)
         }
         return jwt.encode(
             payload,

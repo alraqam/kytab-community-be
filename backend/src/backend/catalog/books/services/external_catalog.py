@@ -36,7 +36,7 @@ async def fetch_from_open_library(query: str, language: str = DEFAULT_LANGUAGE) 
                 params={
                     "q": query,
                     "lang": language,
-                    "limit": 3,
+                    "limit": 10,
                     "fields": "key,title,author_name,description,first_publish_year,number_of_pages_median,id_google,isbn,cover_i",
                 },
                 headers={"User-Agent": "BookClub/1.0 (malikarakh07@gmail.com)"},

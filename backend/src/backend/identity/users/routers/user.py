@@ -13,7 +13,7 @@ from src.backend.identity.users.dependencies.user import (
 )
 from src.backend.identity.users.filters.user import UserFilter
 from src.backend.identity.users.managers.user import UserManager
-from src.backend.catalog.books.schemas import PageRequest, PageResult
+from src.backend.catalog.books.schemas import MAX_PAGE_SIZE, PageRequest, PageResult
 from src.backend.identity.users.schemas.user import UpdateUserRole, UpdateUserActivity, GetAdminUser
 from src.backend.trust_safety.audit_log.decorators.audit import audit_action
 from src.backend.trust_safety.audit_log.schemas.audit_log import AuditLogAction
@@ -107,7 +107,7 @@ class UserRouter:
             self,
             filters: UserFilter = FilterDepends(UserFilter),
             page: int = Query(default=1, ge=1),
-            size: int = Query(default=50, ge=1, le=200),
+            size: int = Query(default=50, ge=1, le=MAX_PAGE_SIZE),
     ):
         """Returns one page of users matching the given filter parameters."""
         return await self.manager.get_all_users(filters, PageRequest(page=page, size=size))

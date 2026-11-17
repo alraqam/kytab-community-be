@@ -43,6 +43,11 @@ class Review(Base, IntIdMixin, TimeActionMixin):
     contains_spoiler = Column(Boolean, default=False)
     is_edited = Column(Boolean, default=False)
 
+    __table_args__ = (
+        # One review (and so one rating) per reader per work.
+        UniqueConstraint("user_id", "work_id", name="uq_review_user_work"),
+    )
+
 Review.likes_count = column_property(
     select(func.count(ReviewLike.id))
     .where(ReviewLike.review_id == Review.id)

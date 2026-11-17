@@ -173,7 +173,7 @@ export interface GetPlatformUserAnalytics {
 
 export interface GetFeatureFlag {
   id: number;
-  created_by_id: number;
+  created_by_id: number | null;
   created_by_username: string | null;
   key: string;
   name: string;
@@ -201,7 +201,7 @@ export interface FeatureFlagFilter {
 
 export interface GetAnnouncement {
   id: number;
-  created_by_id: number;
+  created_by_id: number | null;
   created_by_username: string | null;
   title: string;
   body: string;

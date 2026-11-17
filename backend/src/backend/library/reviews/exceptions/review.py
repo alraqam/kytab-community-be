@@ -38,3 +38,5 @@ class CommentNotInReviewError(NotFound):
 
 class LikeNotInReviewError(NotFound):
     """Raised when a like does not belong to the given review."""
+class ReviewAlreadyExistsError(Conflict):
+    """Raised when a user reviews a work they have already reviewed (one review per reader per work)."""

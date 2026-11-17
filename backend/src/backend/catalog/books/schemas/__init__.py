@@ -4,12 +4,15 @@ from pydantic import BaseModel, Field, computed_field
 
 T = TypeVar("T")
 
+# Largest page any paginated list returns; routers use the same value in Query(le=...).
+MAX_PAGE_SIZE = 200
+
 
 class PageRequest(BaseModel):
     """Pagination request parameters with page number and page size."""
 
     page: int = Field(ge=1, default=1)
-    size: int = Field(ge=1, default=50)
+    size: int = Field(ge=1, le=MAX_PAGE_SIZE, default=50)
 
     @property
     def offset(self) -> int:

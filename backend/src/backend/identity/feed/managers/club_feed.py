@@ -151,7 +151,7 @@ class ClubFeedManager:
             ))
 
         club_reads.sort(key=lambda read: read.target_date or date.max)
-        personal_reads.sort(key=lambda read: read.updated_at or datetime.min, reverse=True)
+        personal_reads.sort(key=lambda read: read.updated_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
 
         club_ids = [club.id for _, club in clubs]
         polls = await self.feed_repo.get_active_polls(club_ids)
@@ -268,7 +268,7 @@ class ClubFeedManager:
             items.append(ClubActivityItem(
                 id=f"m{milestone.id}",
                 kind=ClubActivityKind.milestone_opened,
-                created_at=datetime.combine(started, datetime.min.time()),
+                created_at=datetime.combine(started, datetime.min.time(), tzinfo=timezone.utc),
                 club_id=reading_session.club_id,
                 club_name=clubs[reading_session.club_id].name,
                 milestone_id=milestone.id,
