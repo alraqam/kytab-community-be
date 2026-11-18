@@ -3,6 +3,8 @@ from enum import Enum
 
 from pydantic import BaseModel, Field
 
+from src.backend.core.time import UtcDatetime
+
 
 class VotingStatus(str, Enum):
     """Possible statuses of a voting poll: active or closed."""
@@ -15,12 +17,12 @@ class CreateVotingPoll(BaseModel):
 
     title: str = Field(max_length=100)
     description: str | None = Field(default=None, max_length=300)
-    closes_at: datetime
+    closes_at: UtcDatetime
 
 class UpdateVotingPoll(BaseModel):
     """Request payload for updating the closing datetime of an existing poll."""
 
-    closes_at: datetime
+    closes_at: UtcDatetime
 
 class GetVotingPoll(BaseModel):
     """Voting poll data returned in API responses."""

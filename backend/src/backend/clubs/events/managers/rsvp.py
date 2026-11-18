@@ -60,15 +60,23 @@ class EventRSVPManager:
         if event.end_at <= datetime.now(timezone.utc):
             raise EventDateInPastError("Event already ended")
 
-        response = await self.rsvp_repo.create_rsvp(
-            event_id=event.id,
-            user_id=user.id,
-            response=request.status
-        )
+        # One answer per member: answering again changes it (yes -> no, maybe...).
+        existing = await self.rsvp_repo.get_user_rsvp(event.id, user.id)
+        if existing:
+            existing.response = request.status
+            await self.session.flush()
+            response = existing
+        else:
+            response = await self.rsvp_repo.create_rsvp(
+                event_id=event.id,
+                user_id=user.id,
+                response=request.status
+            )
 
         await self.session.commit()
 
-        if event.created_by_id != user.id:
+        # The creator may have been erased (created_by_id is then NULL): nobody to notify.
+        if event.created_by_id is not None and event.created_by_id != user.id:
             creator = await self.user_manager.get_user_by_id(event.created_by_id)
             await self.notification_manager.notify(
                 creator,

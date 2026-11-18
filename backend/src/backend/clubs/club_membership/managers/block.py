@@ -10,7 +10,7 @@ from src.backend.clubs.club_membership.exceptions.membership import MemberAlread
 from src.backend.clubs.club_membership.models.membership import ClubBlocked
 from src.backend.clubs.club_membership.repository.block import ClubBlockedRepository
 from src.backend.clubs.club_membership.schemas.membership import CreateBlockedMember, MemberRole
-from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, is_club_owner
+from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, has_staff_club_access
 from src.backend.clubs.clubs.models.club import Club
 from src.backend.identity.auth.models.auth import User
 
@@ -56,7 +56,8 @@ class ClubBlockedManager:
             MemberAlreadyBlockedError: When the target user is already blocked.
         """
         is_owner_or_moderator(club, user.id)
-        club_owner = is_club_owner(club, user)
+        # FR-CLB-06: moderators may ban members too; only the owner may ban a moderator.
+        club_owner = user.id == club.owner_id
 
         target_user = await self.user_manager.get_user_by_id(request.user_id)
         membership = await self.membership_repo.get_user_club_membership(club, target_user)
@@ -96,8 +97,11 @@ class ClubBlockedManager:
 
         Raises:
             IsNotClubOwnerError: When the user is not an owner or moderator.
+            ClubBlockNotFoundError: When the block belongs to another club.
         """
         is_owner_or_moderator(club, user.id)
+        if block.club_id != club.id:
+            raise ClubBlockNotFoundError("Club block not found")
 
         await self.blocked_member_repo.delete_block(
             block=block
@@ -107,15 +111,22 @@ class ClubBlockedManager:
     async def get_club_blocked(
             self,
             club: Club,
+            user: User,
     ) -> list[ClubBlocked]:
-        """Lists all users blocked from a club.
+        """Lists all users blocked from a club; for the owner, moderators, and staff with access to the club.
 
         Args:
             club: Club whose blocked users are listed.
+            user: User asking.
 
         Returns:
             List of ClubBlocked instances.
+
+        Raises:
+            IsNotClubOwnerError: When the user is not an owner, moderator, or staff with access.
         """
+        if not has_staff_club_access(club, user):
+            is_owner_or_moderator(club, user.id)
         result = await self.blocked_member_repo.get_club_blocked(
             club_id=club.id,
         )

@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, status
 from fastapi_utils.cbv import cbv
 
-from src.backend.clubs.thread.dependencies.thread import get_thread_manager, get_thread_general_or_404
+from src.backend.clubs.thread.dependencies.thread import get_thread_manager, get_thread_general_or_404, \
+    get_club_thread_or_404
 from src.backend.clubs.thread.managers.thread import ThreadManager
 from src.backend.clubs.thread.models.thread import Thread
 from src.backend.clubs.thread.schemas.thread import GetThread, CreateThread, UpdateThread
@@ -134,7 +135,7 @@ class ThreadGeneralRouter:
     )
     async def get_club_thread(
             self,
-            thread: Thread = Depends(get_thread_general_or_404)
+            thread: Thread = Depends(get_club_thread_or_404)
     ):
         """Returns any thread of the club by ID (general or milestone), without post bodies."""
         result = await self.manager.reveal_thread(self.user, self.club, thread)

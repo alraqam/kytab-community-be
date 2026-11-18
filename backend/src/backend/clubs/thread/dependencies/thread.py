@@ -28,6 +28,33 @@ async def get_thread_manager(
     """
     return ThreadManager(session)
 
+async def get_club_thread_or_404(
+        thread_id: int,
+        club: Club = Depends(get_club_or_404),
+        manager: ThreadManager = Depends(get_thread_manager)
+) -> Thread:
+    """FastAPI dependency: any thread of the club (general or milestone), for metadata-only routes.
+
+    Thread titles are not spoiler-gated, so the thread's details may be read by id; post bodies
+    of milestone threads are only served through the milestone routes.
+
+    Args:
+        thread_id: ID of the thread.
+        club: Club resolved from the path.
+        manager: ThreadManager.
+
+    Returns:
+        The Thread.
+
+    Raises:
+        ThreadNotInClubError: When the thread belongs to another club.
+    """
+    thread = await manager.get_thread_by_id(thread_id)
+    if thread.club_id != club.id:
+        raise ThreadNotInClubError("Thread not found in this club")
+    return thread
+
+
 async def get_thread_general_or_404(
         thread_id: int,
         club: Club = Depends(get_club_or_404),
@@ -48,7 +75,8 @@ async def get_thread_general_or_404(
         ThreadNotInClubError: When the thread does not belong to the given club.
     """
     thread = await manager.get_thread_by_id(thread_id)
-    if thread.club_id != club.id:
+    # Milestone threads are spoiler-gated and only reachable through their milestone's routes.
+    if thread.club_id != club.id or not thread.is_general:
         raise ThreadNotInClubError("Thread not found in this club")
     return thread
 
@@ -138,7 +166,7 @@ async def get_post_general_or_404(
 
 async def get_post_session_or_404(
         post_id: int,
-        thread: Thread = Depends(get_thread_general_or_404),
+        thread: Thread = Depends(get_thread_session_or_404),
         manager: PostManager = Depends(get_post_manager)
 ) -> Post:
     """Resolves a post by ID and verifies it belongs to the given session thread.

@@ -1,5 +1,6 @@
 from datetime import datetime
 from enum import Enum
+from typing import Annotated
 
 from pydantic import BaseModel, Field
 
@@ -22,10 +23,10 @@ class CreateProfile(BaseModel):
 class UpdateProfile(BaseModel):
     """Request payload for updating a user's profile fields."""
 
-    fullname: str  | None = Field(max_length=512)
-    bio: str  | None = Field(max_length=1024)
-    favorite_genres: list[str]  | None
-    links: list[str]  | None
+    fullname: str | None = Field(default=None, min_length=1, max_length=512)
+    bio: str | None = Field(default=None, max_length=1024)
+    favorite_genres: list[Annotated[str, Field(max_length=100)]] | None = Field(default=None, max_length=20)
+    links: list[Annotated[str, Field(max_length=512)]] | None = Field(default=None, max_length=10)
 
 class UpdateProfileVisibility(BaseModel):
     """Request payload for updating a user's profile visibility setting."""

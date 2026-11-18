@@ -6,6 +6,7 @@ import type { AccountApi } from "@/lib/api/contract-account";
 import type { GetBlocked, GetProfile, GetSession } from "@/lib/api/types";
 import { MOCK_2FA_CODE, mockAccounts, mockConsents, type MockAccount } from "./accounts";
 import { createStore, fail, reply } from "./respond";
+import { mockDropFollowsBetween } from "./social";
 
 /** The mock adapter's token always carries session 1 ("this device"). */
 const CURRENT_SESSION = 1;
@@ -215,6 +216,7 @@ export const mockAccountApi: AccountApi = {
       s.blocks.push(b);
       return b;
     });
+    mockDropFollowsBetween(a.id, userId);
     return reply(row);
   },
   unblock(blockId) {

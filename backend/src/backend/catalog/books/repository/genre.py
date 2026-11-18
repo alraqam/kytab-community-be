@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.catalog.books.filters.book import GenreFilter
@@ -219,3 +219,19 @@ class GenreRepository:
         result = await self.session.execute(stmt)
         works = list(result.scalars().all())
         return works
+
+    async def get_by_names_ci(
+            self,
+            names: list[str],
+    ) -> list[Genre]:
+        """Returns the genres whose names match any of the given names, ignoring case.
+
+        Args:
+            names: Genre names (any case).
+
+        Returns:
+            Matching Genre instances.
+        """
+        lowered = {name.strip().lower() for name in names}
+        stmt = select(Genre).where(func.lower(Genre.name).in_(lowered))
+        return list((await self.session.execute(stmt)).scalars().all())

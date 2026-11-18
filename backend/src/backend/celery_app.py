@@ -32,6 +32,10 @@ celery_app.conf.beat_schedule = {
         "task": "src.backend.tasks.invitations.check_expired_invitations",
         "schedule": 60.0,
     },
+    "check-expired-polls": {
+        "task": "src.backend.tasks.polls.check_expired_polls",
+        "schedule": 60.0,
+    },
     "check-join-requests": {
         "task": "src.backend.tasks.requests.check_expired_join_requests",
         "schedule": 60.0,

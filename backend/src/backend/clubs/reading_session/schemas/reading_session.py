@@ -3,6 +3,8 @@ from enum import Enum
 
 from pydantic import BaseModel
 
+from src.backend.core.time import UtcDatetime
+
 
 class ReadingSessionStatus(str, Enum):
     """Possible statuses of a reading session: active or completed."""
@@ -14,7 +16,7 @@ class CreateReadingSession(BaseModel):
     """Request payload for starting a new reading session in a club."""
 
     work_id: int
-    deadline: datetime
+    deadline: UtcDatetime
 
 class GetReadingSession(BaseModel):
     """Reading session data returned in API responses."""

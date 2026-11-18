@@ -5,12 +5,13 @@ from src.backend.catalog.books.managers.work import WorkManager
 from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, can_view_club, \
     is_club_member
 from src.backend.clubs.clubs.models.club import Club
+from src.backend.clubs.voting.services.poll import is_poll_open
 from src.backend.clubs.voting.exceptions.voting import VotingClosedError, CandidateInPollError, \
     PollNominationNotFoundError, NominationExistsError, NominationReviewedError
 from src.backend.clubs.voting.models.voting import VotingPoll, PollNomination
 from src.backend.clubs.voting.repositories.poll_candidate import PollCandidateRepository
 from src.backend.clubs.voting.repositories.poll_nomination import PollNominationRepository
-from src.backend.clubs.voting.schemas.voting import CreatePollNomination, VotingStatus, NominationStatus
+from src.backend.clubs.voting.schemas.voting import CreatePollNomination, NominationStatus
 from src.backend.identity.auth.models.auth import User
 
 
@@ -57,7 +58,7 @@ class PollNominationManager:
         """
         await is_club_member(club, user, self.session)
 
-        if poll.status == VotingStatus.closed:
+        if not is_poll_open(poll):
             raise VotingClosedError("Voting is closed")
 
         work = await self.work_manager.get_work_by_id(request.work_id)
@@ -143,7 +144,7 @@ class PollNominationManager:
         """
         is_owner_or_moderator(club, user.id)
 
-        if poll.status == VotingStatus.closed:
+        if not is_poll_open(poll):
             raise VotingClosedError("Voting is closed")
 
         if nomination.status != NominationStatus.pending:

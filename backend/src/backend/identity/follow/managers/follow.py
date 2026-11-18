@@ -1,6 +1,8 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.identity.users.exceptions.user import UserNotFoundError
+
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.blocked_users.exceptions.blocked_user import BlockedUserError
 from src.backend.identity.blocked_users.managers.blocked_user import BlockedUserManager
@@ -56,6 +58,8 @@ class FollowManager:
             UserAlreadyFollowingError: When the requesting user already follows that user.
             FollowRequestExistsError: When a request to that user is already waiting.
         """
+        if not await self.user_repo.get_user_by_id(request.followed_id):
+            raise UserNotFoundError("User not found")
         result = await self.block_manager.is_blocked_user(request.followed_id, user.id)
         if result:
             raise BlockedUserError("You are blocked by user")

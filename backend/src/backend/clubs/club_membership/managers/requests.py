@@ -1,22 +1,28 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.clubs.club_membership.managers.block import ClubBlockedManager
-from src.backend.clubs.club_membership.exceptions.membership import UnavailableRequestError, JoinRequestNotFound
+from src.backend.clubs.club_membership.exceptions.membership import UnavailableRequestError, JoinRequestNotFound, \
+    ClubAccessDeniedError, DuplicateJoinRequestError, JoinRequestLimitError
 from src.backend.clubs.club_membership.models.membership import ClubJoinRequest
 from src.backend.clubs.club_membership.repository.requests import ClubJoinRequestRepository
 from src.backend.clubs.club_membership.schemas.membership import SendJoinRequest, JoinRequestStatus
 from src.backend.clubs.clubs.models.club import Club
 from src.backend.clubs.clubs.schemas.club import ClubTypes
 from src.backend.clubs.club_membership.managers.membership import ClubMembershipManager
-from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator
+from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, ensure_not_archived
 from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.core.storage import StorageService
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+
+
+# A user may send at most this many join requests to one club per 24 hours (withdrawn and
+# rejected ones count), so withdrawing and resending cannot be used to spam the moderators.
+MAX_JOIN_REQUESTS_PER_DAY = 3
 
 
 class ClubJoinRequestManager:
@@ -51,14 +57,31 @@ class ClubJoinRequestManager:
 
         Returns:
             ClubJoinRequest instance for private clubs; None if the club is public (direct join).
+
+        Raises:
+            AlreadyClubMemberError: When the user is already a member.
+            ClubAccessDeniedError: When the club is secret (invite only) or archived; shown as not found.
+            MemberBlockedError: When the user is banned from the club.
+            DuplicateJoinRequestError: When the user already has a pending request to this club.
+            JoinRequestLimitError: When the user sent MAX_JOIN_REQUESTS_PER_DAY requests to this club in 24 hours.
         """
         club = await self.club_manager.get_club_by_id(request.club_id)
         membership = await self.membership_manager.get_user_club_membership(club, user)
+        # FR-CLB-02/21: secret clubs are invite only and must look nonexistent to strangers.
+        if club.club_type == ClubTypes.secret:
+            raise ClubAccessDeniedError("Club not found")
+        ensure_not_archived(club)
         await self.club_blocked_manager.is_blocked_member(club.id, user.id)
 
         if club.club_type == ClubTypes.public:
             await self.membership_manager.join_public_club(user, club)
             return None
+
+        if await self.request_repo.get_user_pending_request(club.id, user.id):
+            raise DuplicateJoinRequestError("You already have a pending request; withdraw it to send a new one")
+        since = datetime.now(timezone.utc) - timedelta(days=1)
+        if await self.request_repo.count_user_requests_since(club.id, user.id, since) >= MAX_JOIN_REQUESTS_PER_DAY:
+            raise JoinRequestLimitError("Too many join requests to this club today; try again tomorrow")
 
         join_request = await self.request_repo.create_request(
             club_id=club.id,
@@ -157,6 +180,31 @@ class ClubJoinRequestManager:
             object_id=join_request.id,
             club_id=club.id,
         )
+
+    async def withdraw_join_request(
+            self,
+            user: User,
+            join_request: ClubJoinRequest
+    ) -> None:
+        """Lets the requester take back their pending request (they may send a new one later).
+
+        Args:
+            user: User withdrawing the request.
+            join_request: ClubJoinRequest to withdraw.
+
+        Raises:
+            JoinRequestNotFound: When the request belongs to someone else (shown as not found).
+            UnavailableRequestError: When the request is no longer pending.
+        """
+        if join_request.user_id != user.id:
+            raise JoinRequestNotFound("Join request not found")
+        if join_request.status != JoinRequestStatus.pending:
+            raise UnavailableRequestError("Join request is unavailable")
+        await self.request_repo.update_request_status(
+            request=join_request,
+            status=JoinRequestStatus.withdrawn,
+        )
+        await self.session.commit()
 
     async def get_request_by_id(
             self,

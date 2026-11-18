@@ -3,11 +3,14 @@ from uuid import uuid4
 from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.catalog.books.repository.genre import GenreRepository
+
 from src.backend.identity.follow.managers.follow import FollowManager
 from src.backend.core.services import is_valid_url, validate_image_upload
 from src.backend.core.storage import StorageService
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.auth.services.security import PasswordService
+from src.backend.identity.profile.exceptions.profile import InvalidGenreError
 from src.backend.identity.profile.exceptions.profile import ProfileNotFoundError, PrivateProfileError, InvalidAvatarUrlError, \
     InvalidLinkUrlError
 from src.backend.identity.profile.models.profile import Profile
@@ -29,6 +32,7 @@ class ProfileManager:
         self.session = session
         self.storage = storage
         self.profile_repo = ProfileRepository(session)
+        self.genre_repo = GenreRepository(session)
         self.user_repo = UserRepository(session)
         self.password_service = PasswordService()
         self.follow_manager = FollowManager(session)
@@ -105,7 +109,11 @@ class ProfileManager:
         Raises:
             PrivateProfileError: When the profile's visibility is private.
         """
+        if get_user.is_deleted:
+            raise UserNotFoundError("User not found")
         profile = await self.get_profile_by_user(get_user)
+        if user.id == get_user.id:
+            return profile
         if profile.visibility == ProfileVisibilityEnum.private:
             raise PrivateProfileError("Private profile error")
 
@@ -163,15 +171,43 @@ class ProfileManager:
         if any(not is_valid_url(link) for link in request.links or ()):
             raise InvalidLinkUrlError("Invalid link url")
 
+        favorite_genres = request.favorite_genres
+        if favorite_genres is not None:
+            favorite_genres = await self._catalog_genre_names(favorite_genres)
 
         await self.profile_repo.update_profile(
             profile=profile,
             fullname=request.fullname,
             bio=request.bio,
-            favorite_genres=request.favorite_genres,
+            favorite_genres=favorite_genres,
             links=request.links,
         )
         await self.session.commit()
+
+    async def _catalog_genre_names(
+            self,
+            names: list[str],
+    ) -> list[str]:
+        """Maps favorite genres to the catalog's genres (case-insensitive), keeping the order sent.
+
+        Profiles store genre names, but only names of genres that exist in the catalog, in
+        their catalog spelling; duplicates are dropped.
+
+        Args:
+            names: Genre names as sent by the client.
+
+        Returns:
+            Catalog genre names.
+
+        Raises:
+            InvalidGenreError: When a name is not a catalog genre.
+        """
+        wanted = [name.strip().lower() for name in names]
+        catalog = {genre.name.lower(): genre.name for genre in await self.genre_repo.get_by_names_ci(names)}
+        unknown = [name for name, key in zip(names, wanted) if key not in catalog]
+        if unknown:
+            raise InvalidGenreError(f"Unknown genre: {unknown[0]}")
+        return list(dict.fromkeys(catalog[key] for key in wanted))
 
     async def update_visibility(
             self,

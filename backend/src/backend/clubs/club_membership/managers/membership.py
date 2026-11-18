@@ -9,7 +9,8 @@ from src.backend.clubs.club_membership.filters.membership import ClubMembersFilt
 from src.backend.clubs.club_membership.models.membership import ClubMembership
 from src.backend.clubs.club_membership.repository.membership import ClubMembershipRepository
 from src.backend.clubs.club_membership.schemas.membership import MemberRole, ManageMember
-from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, is_club_owner, can_view_club
+from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, is_club_owner, can_view_club, \
+    can_preview_club, ensure_not_archived
 from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.core.storage import StorageService
 from src.backend.clubs.clubs.models.club import Club
@@ -96,6 +97,7 @@ class ClubMembershipManager:
         """
         if club.club_type != ClubTypes.public:
             raise PrivateClubError("Can not join this club")
+        ensure_not_archived(club)
         await self.get_user_club_membership(club, user)
 
         await self.club_blocked_manager.is_blocked_member(club.id, user.id)
@@ -130,7 +132,9 @@ class ClubMembershipManager:
             AlreadyClubMemberError: When the user is already a member.
             MemberBlockedError: When the user is blocked from the club.
             ClubMemberCapReachedError: When the club is already at the member cap.
+            ClubAccessDeniedError: When the club is archived.
         """
+        ensure_not_archived(club)
         await self.get_user_club_membership(club, user)
         await self.club_blocked_manager.is_blocked_member(club.id, user.id)
         await self._ensure_under_member_cap(club)
@@ -173,7 +177,9 @@ class ClubMembershipManager:
             club: Club,
             request: ManageMember
     ) -> None:
-        """Removes a member from the club; requires owner or moderator role.
+        """Removes a member from the club (FR-CLB-06).
+
+        The owner may remove anyone but themselves; moderators may remove plain members only.
 
         Args:
             user: Authenticated user performing the kick.
@@ -184,10 +190,12 @@ class ClubMembershipManager:
             IsNotClubOwnerError: When the user is not an owner or moderator.
             UserNotFoundError: When the target user does not exist.
             NotClubMemberError: When the target user is not a member.
+            ClubModeratorError: When a moderator tries to remove another moderator.
+            ClubOwnerError: When the target is the owner.
         """
         is_owner_or_moderator(club, user.id)
 
-        club_owner = is_club_owner(club, user)
+        club_owner = user.id == club.owner_id
 
         member = await self.user_manager.get_user_by_id(request.member_id)
 
@@ -266,6 +274,28 @@ class ClubMembershipManager:
         """
         await ensure_profile_visible(viewer, user, self.session)
         return await self.membership_repo.get_user_listed_memberships(user.id)
+
+    async def get_visible_owner_moderator(
+            self,
+            club: Club,
+            viewer: User,
+    ) -> list[ClubMembership]:
+        """Returns the club's owner and moderators to someone allowed to see the club's preview.
+
+        Secret clubs stay hidden from strangers (FR-CLB-21): they get "not found".
+
+        Args:
+            club: Club whose owner and moderators are listed.
+            viewer: User asking.
+
+        Returns:
+            List of ClubMembership instances.
+
+        Raises:
+            ClubAccessDeniedError: When the viewer may not see the club.
+        """
+        await can_preview_club(club, viewer, self.session)
+        return await self.get_club_owner_moderator(club)
 
     async def get_club_owner_moderator(
             self,

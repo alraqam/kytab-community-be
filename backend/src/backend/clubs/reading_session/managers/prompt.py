@@ -1,6 +1,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, can_view_club
+from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, can_view_club, \
+    bypasses_spoiler_gate, get_user_role_in_club
+from src.backend.clubs.club_membership.schemas.membership import MemberRole
+from src.backend.notifications.services.details import has_reached
 from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.core.storage import StorageService
 from src.backend.clubs.clubs.models.club import Club
@@ -124,6 +127,11 @@ class DiscussionPromptManager:
                 secret club (indistinguishable from the club not existing).
         """
         await can_view_club(club, user, self.session, viewed=f"discussion prompts of milestone {milestone.id}")
+        # FR-CLB-16: a member sees a stage's prompts once they reach it (they may contain spoilers).
+        # The owner and moderators (who write them) and moderating staff see all of them.
+        managing = get_user_role_in_club(club, user.id) in (MemberRole.club_owner, MemberRole.club_moderator)
+        if not managing and not bypasses_spoiler_gate(club, user) and not await has_reached(self.session, user.id, milestone):
+            return []
         return await self.prompt_repo.get_milestone_prompts(milestone.id)
 
     async def get_prompt_by_id(

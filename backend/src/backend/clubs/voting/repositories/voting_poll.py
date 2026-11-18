@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from src.backend.core.time import as_naive_utc
 from sqlalchemy import select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,7 +40,7 @@ class VotingPollRepository:
             created_by_id=created_by_id,
             title=title,
             description=description,
-            closes_at=closes_at.replace(tzinfo=None),
+            closes_at=as_naive_utc(closes_at),
             status=VotingStatus.active,
         )
         self.session.add(result)
@@ -58,7 +59,7 @@ class VotingPollRepository:
             poll: VotingPoll instance to update.
             closes_at: New closing datetime (timezone-aware; stored as naive).
         """
-        poll.closes_at = closes_at.replace(tzinfo=None)
+        poll.closes_at = as_naive_utc(closes_at)
         self.session.add(poll)
         await self.session.flush()
 

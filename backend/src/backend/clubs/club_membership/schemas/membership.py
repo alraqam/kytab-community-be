@@ -7,6 +7,10 @@ from src.backend.clubs.club_membership.models.membership import ClubInviteLink
 from src.backend.clubs.clubs.schemas.club import GetClub, ClubCurrentBook
 
 
+
+# FR-CLB-04: invite links expire after 14 days unless the creator picks otherwise.
+DEFAULT_INVITE_LINK_DAYS = 14
+
 class MemberRole(str, Enum):
     """Roles a user can hold within a club."""
 
@@ -29,6 +33,8 @@ class JoinRequestStatus(str, Enum):
     accepted = "accepted"
     rejected = "rejected"
     expired = "expired"
+    # The requester took the request back (they may send a new one, within the daily limit).
+    withdrawn = "withdrawn"
 
 class GetMembership(BaseModel):
     """Response payload representing a club membership."""
@@ -118,8 +124,8 @@ class InviteLinkStatus(str, Enum):
 class CreateInviteLink(BaseModel):
     """Request payload for creating an invite link."""
 
-    # Days until the link expires; None means it never expires.
-    expires_in_days: int | None = Field(default=None, ge=1, le=365)
+    # Days until the link expires (FR-CLB-04: 14 by default); an explicit null means it never expires.
+    expires_in_days: int | None = Field(default=DEFAULT_INVITE_LINK_DAYS, ge=1, le=365)
     # How many times the link can be used; None means unlimited.
     max_uses: int | None = Field(default=None, ge=1, le=1000)
 

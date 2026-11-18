@@ -2,6 +2,8 @@ from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.core.time import as_naive_utc
+
 from src.backend.clubs.club_membership.permissions.membership import can_view_club
 from src.backend.catalog.books.managers.work import WorkManager
 from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator
@@ -61,14 +63,14 @@ class ReadingSessionManager:
         if len(exists) >= MAX_ACTIVE_SESSIONS:
             raise MaxActiveSessionsError("Club already has an active session")
 
-        exists_active_work = await self.session_repo.exists_active_work_session(work_id=work.id)
+        exists_active_work = await self.session_repo.exists_active_work_session(club_id=club.id, work_id=work.id)
         if exists_active_work:
             raise ActiveSessionError("Active session with this work already exists")
 
         response = await self.session_repo.create_session(
             club_id=club.id,
             work_id=work.id,
-            deadline=request.deadline.replace(tzinfo=None),
+            deadline=as_naive_utc(request.deadline),
             created_by_id=user.id,
         )
 

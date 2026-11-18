@@ -133,6 +133,15 @@ const followStateOf = (viewer: number, userId: number): FollowState =>
 /** Profile visibility in mocks: Nodir is followers-only, Bekzod is private. */
 const VISIBILITY: Record<number, ProfileVisibility> = { 6: "followers_only", 8: "private" };
 
+/** A block ends every follow and follow request between the two users (as the backend does, FR-PRO-05). */
+export function mockDropFollowsBetween(a: number, b: number): void {
+  const between = (x: number, y: number) => (x === a && y === b) || (x === b && y === a);
+  save((s) => {
+    s.follows = s.follows.filter(([from, to]) => !between(from, to));
+    s.requests = s.requests.filter((r) => !between(r.from, r.to));
+  });
+}
+
 export function mockVisibility(userId: number): ProfileVisibility {
   return VISIBILITY[userId] ?? "public";
 }

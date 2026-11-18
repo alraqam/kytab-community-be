@@ -1,4 +1,4 @@
-from src.backend.core.exceptions import Forbidden, Conflict, NotFound, BadRequest
+from src.backend.core.exceptions import TooManyRequests, Forbidden, Conflict, NotFound, BadRequest
 
 
 class IsNotClubOwnerError(Forbidden):
@@ -74,3 +74,15 @@ class InviteLinkNotFoundError(NotFound):
 
 class InviteLinkUnavailableError(Conflict):
     """Raised when an invite link is expired, revoked, or used up."""
+
+
+class DuplicateJoinRequestError(Conflict):
+    """Raised when the user already has a pending join request for the club."""
+
+
+class JoinRequestLimitError(TooManyRequests):
+    """Raised when the user sent too many join requests to one club within a day."""
+
+
+class NotJoinRequestOwnerError(Forbidden):
+    """Raised when a user tries to withdraw someone else's join request."""

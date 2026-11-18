@@ -12,3 +12,6 @@ class PrivateProfileError(Forbidden):
 
 class InvalidLinkUrlError(BadRequest):
     """Raised when a provided link URL is not a valid HTTP/HTTPS URL."""
+
+class InvalidGenreError(BadRequest):
+    """Raised when a favorite genre is not one of the catalog's genres."""

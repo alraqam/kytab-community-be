@@ -141,11 +141,13 @@ class ReadingSessionRepository:
 
     async def exists_active_work_session(
             self,
+            club_id: int,
             work_id: int
     ) -> ReadingSession | None:
         """Finds an uncompleted reading session for the given work.
 
         Args:
+            club_id: ID of the club (other clubs may read the same book at the same time).
             work_id: ID of the work to check.
 
         Returns:
@@ -153,6 +155,7 @@ class ReadingSessionRepository:
         """
         stmt = select(ReadingSession).where(
             and_(
+                ReadingSession.club_id == club_id,
                 ReadingSession.work_id == work_id,
                 ReadingSession.completed_at == None
             )

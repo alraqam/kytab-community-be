@@ -50,3 +50,6 @@ class DiscussionPromptNotFoundError(NotFound):
 
 class PromptNotInMilestoneError(NotFound):
     """Raised when a discussion prompt does not belong to the given milestone."""
+
+class MilestoneHasProgressError(Conflict):
+    """Raised when deleting a milestone that members' progress markers point at."""

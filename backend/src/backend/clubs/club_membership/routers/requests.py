@@ -28,7 +28,7 @@ class ClubJoinRequestRouter:
         summary="sending join request",
         response_model=GetJoinRequest | None,
         status_code=status.HTTP_201_CREATED,
-        responses=error_responses(401, 404, 409),
+        responses=error_responses(401, 404, 409, 429),
     )
     async def send_join_request(
             self,
@@ -51,6 +51,19 @@ class ClubJoinRequestRouter:
         """Returns the current user's pending, non-expired join requests."""
         result = await self.manager.get_user_requests(self.user)
         return result
+
+    @router.delete(
+        "/{join_request_id}",
+        summary="withdrawing own join request",
+        status_code=status.HTTP_204_NO_CONTENT,
+        responses=error_responses(400, 401, 404),
+    )
+    async def withdraw_join_request(
+            self,
+            join_request: ClubJoinRequest = Depends(get_join_request_or_404)
+    ):
+        """Withdraws the current user's pending join request; a new one may be sent later."""
+        await self.manager.withdraw_join_request(self.user, join_request)
 
     @router.put(
         "/{join_request_id}/accept",

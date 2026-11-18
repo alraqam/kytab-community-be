@@ -6,9 +6,15 @@ from src.backend.clubs.reading_session.models.reading_session import ReadingSess
 from src.backend.clubs.thread.schemas.thread import GetPost, GetPostPartial
 from src.backend.clubs.reading_session.managers.milestone import MilestoneManager
 from src.backend.clubs.reading_session.managers.progress import MilestoneProgressManager
-from src.backend.clubs.club_membership.permissions.membership import is_club_member, is_owner_or_moderator, can_view_club, bypasses_spoiler_gate
+from src.backend.clubs.club_membership.permissions.membership import is_club_member, is_owner_or_moderator, can_view_club, \
+    bypasses_spoiler_gate, get_user_role_in_club
+from src.backend.clubs.club_membership.schemas.membership import MemberRole
 from src.backend.clubs.thread.dependencies.thread import is_post_owner
-from src.backend.clubs.thread.exceptions.thread import LockedThreadError, PostNotFoundError
+from src.backend.clubs.thread.exceptions.thread import LockedThreadError, PostNotFoundError, PostNotInThreadError, \
+    MilestoneNotReachedError
+from src.backend.clubs.club_membership.repository.membership import ClubMembershipRepository
+from src.backend.identity.blocked_users.repository.blocked_user import BlockedUsersRepository
+from src.backend.clubs.reading_session.repository.progress import MilestoneProgressRepository
 from src.backend.clubs.thread.managers.thread import ThreadManager
 from src.backend.clubs.thread.models.thread import Post, Thread
 from src.backend.clubs.thread.repository.posts import PostRepository
@@ -44,6 +50,9 @@ class PostManager:
         self.milestone_manager = MilestoneManager(session)
         self.user_manager = UserManager(session)
         self.notification_manager = NotificationManager(session)
+        self.membership_repo = ClubMembershipRepository(session)
+        self.blocked_users_repo = BlockedUsersRepository(session)
+        self.progress_repo = MilestoneProgressRepository(session)
 
     async def _notify_mentions(
             self,
@@ -55,6 +64,10 @@ class PostManager:
         for username in usernames:
             mentioned = await self.user_manager.get_user_by_username(username)
             if not mentioned or mentioned.id == user.id:
+                continue
+            if not await self.membership_repo.get_user_club_membership(club, mentioned):
+                continue
+            if await self.blocked_users_repo.is_blocked_user(blocker_id=mentioned.id, blocked_id=user.id):
                 continue
             await self.notification_manager.notify(
                 mentioned,
@@ -130,6 +143,8 @@ class PostManager:
             parent = await self.post_repo.get_post_by_id(request.parent_post_id)
             if not parent:
                 raise PostNotFoundError("Post not found")
+            if parent.thread_id != thread.id:
+                raise PostNotInThreadError("Replied-to post is not in this thread")
 
         response = await self.post_repo.create_post(
             thread_id=thread.id,
@@ -200,12 +215,14 @@ class PostManager:
             IsNotClubOwnerError: When the user did not author the post and is not a club owner or moderator.
             LockedThreadError: When the thread is locked.
         """
+        moderating = get_user_role_in_club(club, user.id) in (MemberRole.club_owner, MemberRole.club_moderator)
         if post.author_id == user.id:
             await is_post_owner(post, user)
         else:
             is_owner_or_moderator(club, user.id)
 
-        if thread.is_locked:
+        # A lock freezes the thread for members; the owner and moderators may still remove posts.
+        if thread.is_locked and not moderating:
             raise LockedThreadError("Thread is locked")
 
         await self.post_repo.delete_post(
@@ -293,7 +310,8 @@ class PostManager:
             thread_id=thread.id,
         )
 
-        progress = await self.milestone_progress_manager.get_user_milestone_progress(reading_session, user)
+        # No progress row yet is normal (the member has not started): everything stays gated.
+        progress = await self.progress_repo.get_user_milestone_progress(reading_session.id, user.id)
 
         if bypasses_spoiler_gate(club, user):
             # Staff moderating a club they are not part of see full post bodies.
@@ -352,24 +370,31 @@ class PostManager:
             self,
             club: Club,
             user: User,
+            thread: Thread,
             post: Post,
     ) -> Post:
-        """Fetches a single post regardless of the user's milestone progress.
+        """Returns a single post with its body (FR-CLB-13 explicit reveal; does not move progress).
+
+        A "Yakuniy" (final) thread stays closed to members who have not finished the book.
 
         Args:
-            club: Club the thread belongs to.
-            user: User requesting the post; must be a club member or platform staff.
-            post: Post instance to reveal.
+            club: Club the post belongs to.
+            user: User revealing the post.
+            thread: Thread the post belongs to.
+            post: Post to reveal.
 
         Returns:
-            The given Post instance.
+            The Post.
 
         Raises:
-            NotClubMemberError: When a non-staff user is not a member of a public club.
-            ClubAccessDeniedError: When a non-staff user is not a member of a private or
-                secret club (indistinguishable from the club not existing).
+            NotClubMemberError / ClubAccessDeniedError: When the user may not view the club.
+            MilestoneNotReachedError: When the post is in a final thread the user has not unlocked.
         """
         await can_view_club(club, user, self.session, viewed=f"post {post.id}")
+        if thread.is_final and not bypasses_spoiler_gate(club, user):
+            progress = await self.progress_repo.get_user_milestone_progress(thread.session_id, user.id)
+            if not (progress and progress.is_finished):
+                raise MilestoneNotReachedError("Finish the book to read the final discussion")
         return post
 
     async def get_post_by_id(

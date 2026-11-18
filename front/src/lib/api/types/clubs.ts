@@ -66,7 +66,7 @@ export interface GetClubPreview {
 
 export type MemberRole = "member" | "club_owner" | "club_moderator";
 export type InvitationStatus = "pending" | "accepted" | "declined" | "expired";
-export type JoinRequestStatus = "pending" | "accepted" | "rejected" | "expired";
+export type JoinRequestStatus = "pending" | "accepted" | "rejected" | "expired" | "withdrawn";
 
 export interface GetMembership {
   id: number;

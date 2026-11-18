@@ -17,6 +17,18 @@ from src.backend.trust_safety.audit_log.managers.audit_log import AuditLogManage
 from src.backend.trust_safety.audit_log.schemas.audit_log import AuditLogAction
 
 
+def ensure_not_archived(club: Club) -> None:
+    """Rejects joining (directly, by invitation, link, or request) an archived club.
+
+    Args:
+        club: Club being joined.
+
+    Raises:
+        ClubAccessDeniedError: When the club is archived (it is shown as not found, like elsewhere).
+    """
+    if club.is_archived:
+        raise ClubAccessDeniedError("Club not found")
+
 def get_user_role_in_club(club: Club, user_id: int) -> str | None:
     """Returns the role of a user in a club by scanning its loaded members.
 

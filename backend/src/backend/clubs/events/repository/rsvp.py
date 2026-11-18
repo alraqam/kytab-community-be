@@ -38,6 +38,23 @@ class EventRSVPRepository:
         await self.session.flush()
         return result
 
+    async def get_user_rsvp(
+            self,
+            event_id: int,
+            user_id: int,
+    ) -> EventRSVP | None:
+        """Returns the user's answer to the event, if any.
+
+        Args:
+            event_id: ID of the event.
+            user_id: ID of the member.
+
+        Returns:
+            EventRSVP instance, or None.
+        """
+        stmt = select(EventRSVP).where(EventRSVP.event_id == event_id, EventRSVP.user_id == user_id)
+        return await self.session.scalar(stmt)
+
     async def get_rsvp_by_id(
             self,
             rsvp_id: int

@@ -67,10 +67,14 @@ class PostRepository:
             "body": body,
             "is_spoiler": is_spoiler,
         }
+        changed = False
         for field, value in updates.items():
-            if value is not None:
+            if value is not None and getattr(post, field) != value:
                 setattr(post, field, value)
+                changed = True
         post.updated_at = datetime.now(timezone.utc)
+        if changed:
+            post.edited_at = datetime.now()
         await self.session.flush()
 
     async def delete_post(
@@ -102,7 +106,7 @@ class PostRepository:
                 Post.thread_id == thread_id,
                 Post.deleted_at == None
             )
-        )
+        ).order_by(Post.created_at, Post.id)  # chronological; id breaks ties
         result = await self.session.execute(stmt)
         posts = result.scalars().all()
         return posts

@@ -45,6 +45,8 @@ class FeedManager:
         for following in followings:
             if await self.blocked_repo.is_blocked_user(following.followed_id, user.id):
                 continue
+            if await self.blocked_repo.is_blocked_user(user.id, following.followed_id):
+                continue
             profile = await self.profile_repo.get_profile_by_user(following.followed_id)
             if profile and profile.visibility == ProfileVisibilityEnum.private:
                 continue
@@ -70,7 +72,7 @@ class FeedManager:
         reviews = await self.review_repo.get_reviews_for_users(followed_ids) if followed_ids else []
 
         followed_memberships = (
-            await self.membership_repo.get_memberships_for_users(followed_ids) if followed_ids else []
+            await self.membership_repo.get_listed_memberships_for_users(followed_ids) if followed_ids else []
         )
 
         items = [

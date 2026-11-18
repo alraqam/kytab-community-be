@@ -96,6 +96,7 @@ class MilestoneRepository:
             session_id: int,
             boundary_type: str,
             boundary_value: int,
+            exclude_milestone_id: int | None = None,
     ) -> list[Milestone]:
         """Finds milestones in a session matching the given boundary type and value.
 
@@ -103,6 +104,7 @@ class MilestoneRepository:
             session_id: ID of the reading session to search within.
             boundary_type: Boundary type to match.
             boundary_value: Boundary value to match.
+            exclude_milestone_id: Milestone to ignore (the one being edited), or None.
 
         Returns:
             List of matching Milestone instances.
@@ -114,6 +116,8 @@ class MilestoneRepository:
                 Milestone.boundary_value == boundary_value,
             )
         ))
+        if exclude_milestone_id is not None:
+            stmt = stmt.where(Milestone.id != exclude_milestone_id)
         result = await self.session.execute(stmt)
         milestones = result.scalars().all()
         return milestones

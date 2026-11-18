@@ -195,3 +195,28 @@ class NotificationRepository:
         result = await self.session.execute(stmt)
         notification = result.scalar_one_or_none()
         return notification
+
+    async def get_notified_object_ids(
+            self,
+            user_id: int,
+            object_type: str,
+            object_ids: list[int],
+    ) -> set[int]:
+        """Returns which of the given objects the user already has a notification about.
+
+        Args:
+            user_id: ID of the recipient.
+            object_type: Object type of the notifications (e.g. "discussion_prompt").
+            object_ids: Candidate object IDs.
+
+        Returns:
+            Set of object IDs already notified.
+        """
+        if not object_ids:
+            return set()
+        stmt = select(Notification.object_id).where(
+            Notification.user_id == user_id,
+            Notification.object_type == object_type,
+            Notification.object_id.in_(object_ids),
+        )
+        return set((await self.session.execute(stmt)).scalars().all())

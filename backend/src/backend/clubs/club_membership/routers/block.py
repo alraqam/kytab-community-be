@@ -64,5 +64,5 @@ class ClubBlockedRouter:
             self,
     ):
         """Lists all users blocked from the club."""
-        result = await self.manager.get_club_blocked(self.club)
+        result = await self.manager.get_club_blocked(self.club, self.user)
         return result

@@ -165,6 +165,8 @@ class VotingPollManager:
             IsNotClubOwnerError: When the user is not an owner or moderator.
         """
         is_owner_or_moderator(club, user.id)
+        if poll.status == VotingStatus.closed:
+            raise VotingClosedError("Poll is already closed")  
 
         await self.poll_repo.update_voting_poll_status(
             poll=poll,

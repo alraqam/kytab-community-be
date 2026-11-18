@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.clubs.club_membership.models.membership import ClubJoinRequest
@@ -71,6 +71,55 @@ class ClubJoinRequestRepository:
         result = await self.session.execute(stmt)
         request = result.scalar_one_or_none()
         return request
+
+    async def get_user_pending_request(
+            self,
+            club_id: int,
+            user_id: int,
+    ) -> ClubJoinRequest | None:
+        """Returns the user's pending, unexpired request to the club, if any.
+
+        Args:
+            club_id: ID of the club.
+            user_id: ID of the requester.
+
+        Returns:
+            The pending ClubJoinRequest, or None.
+        """
+        stmt = select(ClubJoinRequest).where(
+            and_(
+                ClubJoinRequest.club_id == club_id,
+                ClubJoinRequest.user_id == user_id,
+                ClubJoinRequest.status == JoinRequestStatus.pending,
+                ClubJoinRequest.expires_at >= datetime.now(),
+            )
+        ).limit(1)
+        return await self.session.scalar(stmt)
+
+    async def count_user_requests_since(
+            self,
+            club_id: int,
+            user_id: int,
+            since: datetime,
+    ) -> int:
+        """Counts the join requests (any status) the user sent to the club since a moment.
+
+        Args:
+            club_id: ID of the club.
+            user_id: ID of the requester.
+            since: Start of the counting window.
+
+        Returns:
+            Number of requests created after `since`.
+        """
+        stmt = select(func.count()).select_from(ClubJoinRequest).where(
+            and_(
+                ClubJoinRequest.club_id == club_id,
+                ClubJoinRequest.user_id == user_id,
+                ClubJoinRequest.created_at >= since,
+            )
+        )
+        return (await self.session.execute(stmt)).scalar_one()
 
     async def get_club_requests(
             self,

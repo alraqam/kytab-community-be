@@ -63,7 +63,7 @@ class InvitationRouter:
             invitation: ClubInvitation = Depends(get_invitation_or_404)
     ):
         """Accepts a pending invitation."""
-        await self.manager.accept_invitation(invitation)
+        await self.manager.accept_invitation(self.user, invitation)
 
     @router.put(
         "/{invitation_id}/decline",
@@ -76,7 +76,7 @@ class InvitationRouter:
             invitation: ClubInvitation = Depends(get_invitation_or_404)
     ):
         """Declines a pending invitation."""
-        await self.manager.decline_invitation(invitation)
+        await self.manager.decline_invitation(self.user, invitation)
 
     @router.get(
         "/",

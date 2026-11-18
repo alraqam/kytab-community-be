@@ -193,6 +193,32 @@ class ClubMembershipRepository:
         memberships = result.scalars().all()
         return memberships
 
+    async def get_listed_memberships_for_users(
+            self,
+            user_ids: list[int],
+    ) -> list[ClubMembership]:
+        """Memberships of several users in clubs others may know about (not secret, not archived).
+
+        Used for activity shown to other people, e.g. the home feed (FR-CLB-21).
+
+        Args:
+            user_ids: IDs of the users.
+
+        Returns:
+            List of ClubMembership instances.
+        """
+        stmt = (
+            select(ClubMembership)
+            .join(Club, Club.id == ClubMembership.club_id)
+            .where(
+                ClubMembership.user_id.in_(user_ids),
+                Club.club_type != ClubTypes.secret,
+                Club.is_archived == False,
+            )
+        )
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())
+
     async def get_club_owner_moderator(
             self,
             club: Club

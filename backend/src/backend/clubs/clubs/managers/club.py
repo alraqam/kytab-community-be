@@ -9,7 +9,7 @@ from src.backend.catalog.books.schemas import PageRequest
 from src.backend.clubs.club_membership.exceptions.membership import NotClubMemberError
 from src.backend.clubs.club_membership.repository.membership import ClubMembershipRepository
 from src.backend.clubs.club_membership.schemas.membership import MemberRole
-from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, is_club_owner, can_preview_club
+from src.backend.clubs.club_membership.permissions.membership import is_club_owner, can_preview_club
 from src.backend.clubs.clubs.exceptions.club import InvalidCoverUrlError, ClubNotFoundError
 from src.backend.clubs.clubs.models.club import Club
 from src.backend.clubs.clubs.repository.club import ClubRepository
@@ -84,7 +84,7 @@ class ClubManager:
         Raises:
             IsNotClubOwnerError: When the user is not an owner or moderator of the club.
         """
-        is_owner_or_moderator(club, user.id)
+        is_club_owner(club, user)  # Appendix A: club settings (incl. cover) are owner-only
 
         await self.club_repo.update_club(
             club=club,
@@ -118,7 +118,7 @@ class ClubManager:
             IsNotClubOwnerError: When the user is not an owner or moderator of the club.
             InvalidCoverUrlError: When the image has an unsupported type or exceeds the size limit.
         """
-        is_owner_or_moderator(club, user.id)
+        is_club_owner(club, user)  # Appendix A: club settings (incl. cover) are owner-only
 
         content, extension = await validate_image_upload(file, InvalidCoverUrlError)
 

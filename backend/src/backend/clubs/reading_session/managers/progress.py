@@ -8,6 +8,7 @@ from src.backend.clubs.reading_session.exceptions.reading_session import ActiveS
     MilestoneProgressAlreadyExists
 from src.backend.clubs.reading_session.managers.session import ReadingSessionManager
 from src.backend.clubs.reading_session.models.reading_session import ReadingSession, Milestone, MilestoneProgress
+from src.backend.notifications.repository.notification import NotificationRepository
 from src.backend.clubs.reading_session.repository.progress import MilestoneProgressRepository
 from src.backend.clubs.reading_session.repository.prompt import DiscussionPromptRepository
 from src.backend.identity.auth.models.auth import User
@@ -27,6 +28,43 @@ class MilestoneProgressManager:
         self.session_manager = ReadingSessionManager(session)
         self.prompt_repo = DiscussionPromptRepository(session)
         self.notification_manager = NotificationManager(session)
+        self.notification_repo = NotificationRepository(session)
+
+    async def _announce_prompts(
+            self,
+            user: User,
+            reading_session: ReadingSession,
+            up_to_order_index: int | None,
+    ) -> None:
+        """FR-CLB-16: surfaces discussion prompts of the stages the reader has now reached.
+
+        Covers every stage up to `up_to_order_index` (so skipped stages are not missed), or the
+        whole book when it is None (finished). Prompts already announced to this reader are skipped,
+        so moving the marker back and forth never repeats them.
+
+        Args:
+            user: Reader whose marker moved.
+            reading_session: Reading session of the marker.
+            up_to_order_index: Highest reached stage, or None when the book is finished.
+        """
+        rows = await self.prompt_repo.get_session_prompts_up_to(reading_session.id, up_to_order_index)
+        if not rows:
+            return
+        already = await self.notification_repo.get_notified_object_ids(
+            user.id, NotificationObjectType.discussion_prompt, [prompt.id for prompt, _ in rows]
+        )
+        for prompt, label in rows:
+            if prompt.id in already:
+                continue
+            await self.notification_manager.notify(
+                user,
+                category=NotificationCategory.discussion_prompt,
+                title=f"Discussion prompt unlocked: \"{label}\"",
+                body=prompt.text,
+                object_type=NotificationObjectType.discussion_prompt,
+                object_id=prompt.id,
+                club_id=reading_session.club_id,
+            )
 
     async def create_milestone_progress(
             self,
@@ -68,6 +106,7 @@ class MilestoneProgressManager:
             raise MilestoneProgressAlreadyExists("Milestone progress for this session already exists")
 
         await self.session.commit()
+        await self._announce_prompts(user, reading_session, milestone.order_index)
         return await self.progress_repo.get_milestone_progress_by_id(response.id)
 
     async def update_milestone_progress(
@@ -98,7 +137,11 @@ class MilestoneProgressManager:
             progress=progress,
             milestone_id=milestone.id,
         )
+        if progress.is_finished:
+            # Moving the marker to a stage means the reader is back at that stage, not finished.
+            await self.progress_repo.update_milestone_progress_finished(progress=progress, status=False)
         await self.session.commit()
+        await self._announce_prompts(user, reading_session, milestone.order_index)
 
     async def finish_milestone_progress(
             self,
@@ -121,26 +164,12 @@ class MilestoneProgressManager:
         """
         await is_milestone_progress_owner(progress, user)
 
-        milestone_id = progress.milestone_id
-        milestone_label = progress.milestone_label
-
         await self.progress_repo.update_milestone_progress_finished(
             progress=progress,
             status=True
         )
         await self.session.commit()
-
-        prompts = await self.prompt_repo.get_milestone_prompts(milestone_id)
-        for prompt in prompts:
-            await self.notification_manager.notify(
-                user,
-                category=NotificationCategory.discussion_prompt,
-                title=f"Discussion prompt unlocked: \"{milestone_label}\"",
-                body=prompt.text,
-                object_type=NotificationObjectType.discussion_prompt,
-                object_id=prompt.id,
-                club_id=reading_session.club_id,
-            )
+        await self._announce_prompts(user, reading_session, None)
 
     async def delete_milestone_progress(
             self,

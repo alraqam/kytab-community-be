@@ -6,9 +6,12 @@ from src.backend.clubs.club_membership.permissions.membership import is_club_mem
 from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.core.storage import StorageService
 from src.backend.clubs.clubs.models.club import Club
-from src.backend.clubs.voting.exceptions.voting import VotingClosedError, UserVoteExistsError, PollVoteNotFoundError
+from src.backend.clubs.voting.exceptions.voting import VotingClosedError, UserVoteExistsError, PollVoteNotFoundError, \
+    PollCandidateNotFound
+from src.backend.clubs.voting.repositories.poll_candidate import PollCandidateRepository
+from src.backend.clubs.voting.services.poll import is_poll_open
 from src.backend.clubs.voting.models.voting import VotingPoll, PollVote
-from src.backend.clubs.voting.schemas.voting import VotingStatus, CreatePollVote
+from src.backend.clubs.voting.schemas.voting import CreatePollVote
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.managers.user import UserManager
 
@@ -27,6 +30,7 @@ class VotePollManager:
         """
         self.session = session
         self.vote_repo = VotePollRepository(session)
+        self.candidate_repo = PollCandidateRepository(session)
         self.club_manager = ClubManager(session, StorageService())
         self.user_manager = UserManager(session)
 
@@ -56,8 +60,11 @@ class VotePollManager:
             UserVoteExistsError: When the user has already voted in this poll.
         """
         await is_club_member(club, user, self.session)
-        if poll.status == VotingStatus.closed:
+        if not is_poll_open(poll):
             raise VotingClosedError("Voting is closed")
+        candidate = await self.candidate_repo.get_poll_candidate_by_id(request.candidate_id)
+        if not candidate or candidate.poll_id != poll.id:
+            raise PollCandidateNotFound("Candidate not found in this poll")
 
         try:
             response = await self.vote_repo.vote(

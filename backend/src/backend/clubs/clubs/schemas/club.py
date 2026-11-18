@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from src.backend.catalog.books.schemas.genre import GetGenre
 from src.backend.catalog.books.schemas.work import GetWork
@@ -21,6 +21,26 @@ class ClubPublicTypes(str, Enum):
     public = "public"
     private = "private"
 
+def _clean_club_name(value: str | None) -> str | None:
+    """Trims a club name and rejects one that is empty or only spaces.
+
+    Args:
+        value: Name as sent, or None (update payloads leave it unchanged).
+
+    Returns:
+        The trimmed name, or None.
+
+    Raises:
+        ValueError: When the name is empty after trimming.
+    """
+    if value is None:
+        return None
+    value = value.strip()
+    if not value:
+        raise ValueError("Club name can not be empty")
+    return value
+
+
 class CreateClub(BaseModel):
     """Request payload for creating a new club."""
 
@@ -29,13 +49,20 @@ class CreateClub(BaseModel):
     # Optional; shown only to platform staff (admins and platform moderators).
     opening_reason: str | None = Field(default=None, max_length=1024)
 
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str | None) -> str | None:
+        """Trims the name; an empty or blank name is rejected."""
+        return _clean_club_name(value)
+
 class UpdateClub(BaseModel):
     """Request payload for updating a club's details."""
 
     name: str | None = Field(default=None, max_length=256)
     description: str | None = Field(default=None, max_length=1024)
     club_type: ClubTypes | None = None
-    language: str | None = None
+    # Matches Club.language (String(20)).
+    language: str | None = Field(default=None, max_length=20)
     # Raising the cap beyond the platform default is a future premium lever (FR-CLB-23);
     # for now owners/moderators may only lower it, not raise it.
     member_cap: int | None = Field(default=None, ge=1, le=DEFAULT_CLUB_MEMBER_CAP)
@@ -46,6 +73,12 @@ class UpdateClub(BaseModel):
     # Question shown to people requesting to join; an empty string removes it.
     join_question: str | None = Field(default=None, max_length=300)
     members_can_invite: bool | None = None
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str | None) -> str | None:
+        """Trims the name; an empty or blank name is rejected."""
+        return _clean_club_name(value)
 
 class AddClubGenre(BaseModel):
     """Request payload for associating a genre with a club."""

@@ -142,8 +142,9 @@ async def get_milestone_progress_or_404(
         ProgressNotInMilestone: When the progress record does not belong to the given milestone.
     """
     progress = await manager.get_milestone_by_id(progress_id)
-    if progress.milestone_id != milestone.id:
-        raise ProgressNotInMilestone("Progress not found in this milestone")
+    # The marker belongs to the reading session; the milestone in the URL is where it is moved to.
+    if progress.session_id != milestone.session_id:
+        raise ProgressNotInMilestone("Progress not found in this reading session")
     return progress
 
 from src.backend.clubs.reading_session.managers.prompt import DiscussionPromptManager

@@ -55,6 +55,7 @@ from alembic.config import Config  # noqa: E402
 from celery.app.task import Task  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
+from sqlalchemy.exc import InvalidRequestError  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine  # noqa: E402
 from sqlalchemy.pool import NullPool  # noqa: E402
 
@@ -122,7 +123,25 @@ async def db_session(migrated_db):
 @pytest_asyncio.fixture
 async def client(db_session):
     async def override_get_db():
-        yield db_session
+        # Like production (one session per request, rolled back when the request fails): run
+        # each request in a savepoint and undo its uncommitted changes if it raises.
+        request_tx = await db_session.begin_nested()
+        try:
+            yield db_session
+        except Exception:
+            # Undo the failed request. Rolling back the request savepoint also clears a session
+            # broken by a failed flush. If the app already committed (which closes the savepoint),
+            # only work done after that commit is left, and the session-level rollback undoes it;
+            # rows the test arranged before the request were released by that commit and stay.
+            try:
+                await request_tx.rollback()
+            except InvalidRequestError:
+                if db_session.in_transaction():
+                    await db_session.rollback()
+            raise
+        else:
+            if request_tx.is_active:
+                await request_tx.commit()
 
     app.dependency_overrides[get_db] = override_get_db
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
@@ -138,6 +157,7 @@ TASK_SESSION_TARGETS = [
     "src.backend.tasks.event_reminders.task_session",
     "src.backend.tasks.milestones.task_session",
     "src.backend.tasks.digests.task_session",
+    "src.backend.tasks.polls.task_session",
 ]
 
 

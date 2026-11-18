@@ -6,10 +6,11 @@ from src.backend.clubs.club_membership.permissions.membership import is_owner_or
 from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.core.storage import StorageService
 from src.backend.clubs.clubs.models.club import Club
+from src.backend.clubs.voting.services.poll import is_poll_open
 from src.backend.clubs.voting.exceptions.voting import VotingClosedError, CandidateInPollError, PollCandidateNotFound
 from src.backend.clubs.voting.models.voting import VotingPoll, PollCandidate
 from src.backend.clubs.voting.repositories.poll_candidate import PollCandidateRepository
-from src.backend.clubs.voting.schemas.voting import CreatePollCandidate, VotingStatus
+from src.backend.clubs.voting.schemas.voting import CreatePollCandidate
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.managers.user import UserManager
 
@@ -56,7 +57,7 @@ class PollCandidateManager:
         """
         is_owner_or_moderator(club, user.id)
 
-        if poll.status == VotingStatus.closed:
+        if not is_poll_open(poll):
             raise VotingClosedError("Voting is closed")
 
         work = await self.work_manager.get_work_by_id(request.work_id)

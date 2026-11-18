@@ -1,6 +1,9 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.identity.follow.repository.follow import FollowRepository
+from src.backend.identity.follow.repository.follow_request import FollowRequestRepository
+
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.blocked_users.exceptions.blocked_user import UserAlreadyBlockedError, NotBlockOwnerError, \
     BlockNotFoundError
@@ -18,6 +21,8 @@ class BlockedUserManager:
     ):
         self.session = session
         self.blocked_users_repo = BlockedUsersRepository(session)
+        self.follow_repo = FollowRepository(session)
+        self.follow_request_repo = FollowRequestRepository(session)
 
 
     async def block_user(
@@ -42,6 +47,8 @@ class BlockedUserManager:
                 blocker_id=user.id,
                 blocked_id=request.blocked_id
             )
+            await self.follow_repo.delete_between(user.id, request.blocked_id)
+            await self.follow_request_repo.delete_between(user.id, request.blocked_id)
             await self.session.commit()
             return await self.blocked_users_repo.get_block_by_id(result.id)
         except IntegrityError:

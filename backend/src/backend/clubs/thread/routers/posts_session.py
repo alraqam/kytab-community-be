@@ -101,4 +101,4 @@ class PostSessionRouter:
             post: Post = Depends(get_post_session_or_404),
     ):
         """Fetches and reveals a single post regardless of the user's milestone progress."""
-        return await self.manager.reveal_post(self.club, self.user, post)
+        return await self.manager.reveal_post(self.club, self.user, self.thread, post)

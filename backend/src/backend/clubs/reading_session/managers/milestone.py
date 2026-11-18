@@ -1,7 +1,8 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.clubs.clubs.models.club import Club
-from src.backend.clubs.reading_session.exceptions.reading_session import MilestoneValueError
+from src.backend.clubs.reading_session.exceptions.reading_session import MilestoneValueError, MilestoneHasProgressError
+from src.backend.clubs.reading_session.repository.progress import MilestoneProgressRepository
 from src.backend.clubs.reading_session.schemas.reading_session import MilestoneBoundaryType
 from src.backend.clubs.reading_session.filters.reading_session import MilestoneFilter
 from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, can_view_club
@@ -28,6 +29,7 @@ class MilestoneManager:
     ):
         self.session = session
         self.milestone_repo = MilestoneRepository(session)
+        self.progress_repo = MilestoneProgressRepository(session)
         self.club_manager = ClubManager(session, StorageService())
         self.membership_manager = ClubMembershipManager(session)
         self.user_manager = UserManager(session)
@@ -141,15 +143,23 @@ class MilestoneManager:
         club = await self.club_manager.get_club_by_id(reading_session.club_id)
         is_owner_or_moderator(club, user.id)
 
-        if request.target_date <= reading_session.created_at.date() or request.target_date > reading_session.deadline.date():
+        # Every field is optional: validate only what is being changed, against the merged result.
+        if request.target_date is not None and (
+                request.target_date <= reading_session.created_at.date()
+                or request.target_date > reading_session.deadline.date()
+        ):
             raise DateInPastError("Milestone target date can not be before reading session")
 
-        if request.boundary_value and request.boundary_type:
-            exists = await self.milestone_repo.exists_milestone(reading_session.id, request.boundary_type, request.boundary_value)
+        boundary_type = request.boundary_type or milestone.boundary_type
+        boundary_value = request.boundary_value if request.boundary_value is not None else milestone.boundary_value
+        if request.boundary_type is not None or request.boundary_value is not None:
+            exists = await self.milestone_repo.exists_milestone(
+                reading_session.id, boundary_type, boundary_value, exclude_milestone_id=milestone.id
+            )
             if exists:
                 raise MilestoneAlreadyExistsError("Milestone already exists")
 
-        if request.boundary_type == MilestoneBoundaryType.percent and request.boundary_value > 100:
+        if boundary_type == MilestoneBoundaryType.percent and boundary_value > 100:
             raise MilestoneValueError("Milestone percent value can not be greater than 100")
 
         await self.milestone_repo.update_milestone(
@@ -186,6 +196,10 @@ class MilestoneManager:
         """
         club = await self.club_manager.get_club_by_id(reading_session.club_id)
         is_owner_or_moderator(club, user.id)
+
+        # Members' progress markers point at this milestone; deleting it would silently wipe them.
+        if await self.progress_repo.exists_for_milestone(milestone.id):
+            raise MilestoneHasProgressError("Milestone has member progress")
 
         milestone_id = milestone.id
         milestone_label = milestone.label

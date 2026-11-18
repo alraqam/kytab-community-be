@@ -337,11 +337,15 @@ function ScheduleEditor({ read, onChangeBook }: { read: ReadInfo; onChangeBook()
   );
 }
 
-/** "Kitobni almashtirish": completes the current read and starts a new one. */
-function ChangeBookModal({ open, onClose, read }: { open: boolean; onClose(): void; read: ReadInfo | null }) {
+/**
+ * "Kitobni almashtirish": completes the current read and starts a new one.
+ * With `presetWork` (a poll winner) the book is already chosen; only the deadline is asked.
+ */
+export function ChangeBookModal({ open, onClose, read, presetWork = null }: { open: boolean; onClose(): void; read: ReadInfo | null; presetWork?: GetWork | null }) {
   const room = useClubRoom();
   const toast = useToast();
-  const [work, setWork] = useState<GetWork | null>(null);
+  const [picked, setWork] = useState<GetWork | null>(null);
+  const work = presetWork ?? picked;
   const [deadline, setDeadline] = useState(() => addDays(todayISO(), 28));
   const [busy, setBusy] = useState(false);
 
@@ -367,11 +371,13 @@ function ChangeBookModal({ open, onClose, read }: { open: boolean; onClose(): vo
       open={open}
       onClose={onClose}
       size="lg"
-      title={read ? "Kitobni almashtirish" : "Kitob tanlash"}
+      title={presetWork ? "Keyingi kitob qilib belgilash" : read ? "Kitobni almashtirish" : "Kitob tanlash"}
       description={
         read
           ? `«${read.session.work_title}» tugallangan deb belgilanadi va O'qilgan kitoblarga o'tadi. Muhokamalar arxivda qoladi.`
-          : "Klub nima o'qiydi? Keyin bosqichlarga bo'lasiz."
+          : presetWork
+            ? `«${presetWork.canonical_title}» klubning keyingi kitobi bo'ladi. Keyin bosqichlarga bo'lasiz.`
+            : "Klub nima o'qiydi? Keyin bosqichlarga bo'lasiz."
       }
       footer={
         <>
@@ -384,7 +390,9 @@ function ChangeBookModal({ open, onClose, read }: { open: boolean; onClose(): vo
         </>
       }
     >
-      <BookPicker selected={work ? [work.id] : []} onToggle={(w) => setWork((c) => (c?.id === w.id ? null : w))} disabled={read ? { [read.session.work_id]: "Hozir o'qilmoqda" } : {}} />
+      {!presetWork && (
+        <BookPicker selected={work ? [work.id] : []} onToggle={(w) => setWork((c) => (c?.id === w.id ? null : w))} disabled={read ? { [read.session.work_id]: "Hozir o'qilmoqda" } : {}} />
+      )}
       <Input className={cn("mt-5")} label="Tugash sanasi" type="date" value={deadline} min={todayISO()} onChange={(e) => setDeadline(e.target.value)} />
     </Modal>
   );

@@ -2,6 +2,9 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.identity.blocked_users.repository.blocked_user import BlockedUsersRepository
+from src.backend.identity.blocked_users.exceptions.blocked_user import BlockedUserError
+
 from src.backend.clubs.club_membership.services.email import create_club_invite_token, send_club_invite_email, \
     decode_club_invite_token
 from src.backend.clubs.club_membership.managers.block import ClubBlockedManager
@@ -39,6 +42,7 @@ class ClubInvitationManager:
         self.membership_manager = ClubMembershipManager(session)
         self.club_blocked_manager = ClubBlockedManager(session)
         self.invitation_repo = ClubInvitationRepository(session)
+        self.blocked_users_repo = BlockedUsersRepository(session)
         self.notification_manager = NotificationManager(session)
 
     async def send_invitation(
@@ -66,6 +70,9 @@ class ClubInvitationManager:
 
         membership = await self.membership_manager.get_user_club_membership(club, invited_user)
         await self.club_blocked_manager.is_blocked_member(club.id, invited_user .id)
+        # FR-PRO-05: a blocked user cannot invite the person who blocked them.
+        if await self.blocked_users_repo.is_blocked_user(blocker_id=invited_user.id, blocked_id=user.id):
+            raise BlockedUserError("You are blocked by user")
 
         existing = await self.invitation_repo.get_pending_invitation(club.id, invited_user.id)
         if existing:
@@ -120,6 +127,9 @@ class ClubInvitationManager:
 
         membership = await self.membership_manager.get_user_club_membership(club, invited_user)
         await self.club_blocked_manager.is_blocked_member(club.id, invited_user.id)
+        # FR-PRO-05: a blocked user cannot invite the person who blocked them.
+        if await self.blocked_users_repo.is_blocked_user(blocker_id=invited_user.id, blocked_id=user.id):
+            raise BlockedUserError("You are blocked by user")
 
         existing = await self.invitation_repo.get_pending_invitation(club.id, invited_user.id)
         if existing:
@@ -180,6 +190,7 @@ class ClubInvitationManager:
 
     async def accept_invitation(
             self,
+            user: User,
             invitation: ClubInvitation
     ) -> None:
         """Accepts a pending invitation and adds the invited user to the club.
@@ -190,6 +201,9 @@ class ClubInvitationManager:
         Raises:
             UnavailableInvitationError: When the invitation is not pending or has expired.
         """
+        # Only the invited user may answer; anyone else is told it does not exist.
+        if invitation.invited_user_id != user.id:
+            raise InvitationNotFoundError("Invitation not found")
         if invitation.status != InvitationStatus.pending or invitation.expires_at <= datetime.now():
             raise UnavailableInvitationError("Invitation is unavailable")
 
@@ -216,6 +230,7 @@ class ClubInvitationManager:
 
     async def decline_invitation(
             self,
+            user: User,
             invitation: ClubInvitation
     ) -> None:
         """Declines a pending invitation.
@@ -226,6 +241,9 @@ class ClubInvitationManager:
         Raises:
             UnavailableInvitationError: When the invitation is not pending or has expired.
         """
+        # Only the invited user may answer; anyone else is told it does not exist.
+        if invitation.invited_user_id != user.id:
+            raise InvitationNotFoundError("Invitation not found")
         if invitation.status != InvitationStatus.pending or invitation.expires_at <= datetime.now():
             raise UnavailableInvitationError("Invitation is unavailable")
 

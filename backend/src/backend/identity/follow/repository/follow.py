@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.identity.follow.models.follow import Follow
@@ -119,4 +119,21 @@ class FollowRepository:
             follow: Follow instance to delete.
         """
         await self.session.delete(follow)
+        await self.session.flush()
+
+    async def delete_between(
+            self,
+            user_a_id: int,
+            user_b_id: int,
+    ) -> None:
+        """Deletes follows between two users in both directions.
+
+        Args:
+            user_a_id: ID of one user.
+            user_b_id: ID of the other user.
+        """
+        pair = (user_a_id, user_b_id)
+        await self.session.execute(
+            delete(Follow).where(Follow.follower_id.in_(pair), Follow.followed_id.in_(pair))
+        )
         await self.session.flush()

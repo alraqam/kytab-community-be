@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.backend.clubs.reading_session.models.reading_session import DiscussionPrompt
+from src.backend.clubs.reading_session.models.reading_session import DiscussionPrompt, Milestone
 
 
 @dataclass
@@ -98,3 +98,27 @@ class DiscussionPromptRepository:
         result = await self.session.execute(stmt)
         prompt = result.scalar_one_or_none()
         return prompt
+
+    async def get_session_prompts_up_to(
+            self,
+            session_id: int,
+            up_to_order_index: int | None,
+    ) -> list[tuple[DiscussionPrompt, str]]:
+        """Returns the reading session's prompts with their milestone labels, in reading order.
+
+        Args:
+            session_id: ID of the reading session.
+            up_to_order_index: Highest milestone order to include, or None for every milestone.
+
+        Returns:
+            List of (DiscussionPrompt, milestone label) tuples.
+        """
+        stmt = (
+            select(DiscussionPrompt, Milestone.label)
+            .join(Milestone, Milestone.id == DiscussionPrompt.milestone_id)
+            .where(Milestone.session_id == session_id)
+            .order_by(Milestone.order_index, DiscussionPrompt.id)
+        )
+        if up_to_order_index is not None:
+            stmt = stmt.where(Milestone.order_index <= up_to_order_index)
+        return [(prompt, label) for prompt, label in (await self.session.execute(stmt)).all()]

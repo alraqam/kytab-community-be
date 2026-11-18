@@ -1,5 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.identity.users.exceptions.user import UserNotFoundError
+
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.follow.exceptions.follow import NotUserFollowerError
 from src.backend.identity.follow.repository.follow import FollowRepository
@@ -29,6 +31,8 @@ async def ensure_profile_visible(
     """
     if viewer.id == owner.id:
         return
+    if owner.is_deleted:
+        raise UserNotFoundError("User not found")
     profile = await ProfileRepository(session).get_profile_by_user(owner.id)
     if profile is None or profile.visibility == ProfileVisibilityEnum.public:
         return

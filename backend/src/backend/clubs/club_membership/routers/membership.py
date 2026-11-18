@@ -87,7 +87,7 @@ class MembershipRouter:
             self,
     ):
         """Returns the club's owner and moderators."""
-        result = await self.manager.get_club_owner_moderator(self.club)
+        result = await self.manager.get_visible_owner_moderator(self.club, self.user)
         return result
 
     @router.put(

@@ -234,7 +234,7 @@ export const mockApi: Api = {
     update(clubId, body) {
       const club = mockDb().clubs.find((c) => c.id === clubId);
       if (!club) return fail(404, "Club not found");
-      if (!isManager(clubId)) return fail(403, "Only the owner or moderators can update the club");
+      if (!isClubOwner(clubId)) return fail(403, "Only the club owner can change club settings");
       mutate((db) => {
         const row = db.clubs.find((c) => c.id === clubId)!;
         if (body.name != null) row.name = body.name;
@@ -249,7 +249,7 @@ export const mockApi: Api = {
       return reply(undefined);
     },
     async uploadCover(clubId, file) {
-      if (!isManager(clubId)) return fail(403, "Only the owner or moderators can update the club");
+      if (!isClubOwner(clubId)) return fail(403, "Only the club owner can change club settings");
       // Data URLs survive reloads; skip very large files to stay under the storage quota.
       if (file.size > 1_500_000) return fail(400, "Rasm hajmi 1,5 MB dan oshmasin (sinov rejimi)");
       const url = await new Promise<string>((resolve, reject) => {
@@ -264,14 +264,14 @@ export const mockApi: Api = {
       return reply(undefined);
     },
     setGenres(clubId, genreIds) {
-      if (!isManager(clubId)) return fail(403, "Only the owner or moderators can update the club");
+      if (!isClubOwner(clubId)) return fail(403, "Only the club owner can change club settings");
       mutate((db) => {
         db.clubs.find((c) => c.id === clubId)!.genres = seedGenres.filter((g) => genreIds.includes(g.id));
       });
       return reply(undefined);
     },
     setCoverTone(clubId, tone) {
-      if (!isManager(clubId)) return fail(403, "Only the owner or moderators can update the club");
+      if (!isClubOwner(clubId)) return fail(403, "Only the club owner can change club settings");
       mutate((db) => {
         if (db.extras[clubId]) db.extras[clubId].tone = tone;
       });
@@ -480,6 +480,12 @@ export const mockApi: Api = {
 
 function isMember(clubId: number, userId: number): boolean {
   return mockDb().memberships.some((m) => m.club_id === clubId && m.user_id === userId);
+}
+
+/** Club settings (incl. cover, genres, tone) are owner-only, as in the backend (Appendix A). */
+function isClubOwner(clubId: number): boolean {
+  const id = currentUserId();
+  return mockDb().memberships.some((m) => m.club_id === clubId && m.user_id === id && m.role === "club_owner");
 }
 
 function isManager(clubId: number): boolean {

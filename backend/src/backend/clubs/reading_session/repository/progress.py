@@ -137,3 +137,17 @@ class MilestoneProgressRepository:
         progress = result.scalar_one_or_none()
         return progress
 
+    async def exists_for_milestone(
+            self,
+            milestone_id: int,
+    ) -> bool:
+        """Checks whether any member's progress marker points at the milestone.
+
+        Args:
+            milestone_id: ID of the milestone.
+
+        Returns:
+            True when at least one progress row uses it.
+        """
+        stmt = select(MilestoneProgress.id).where(MilestoneProgress.milestone_id == milestone_id).limit(1)
+        return (await self.session.scalar(stmt)) is not None

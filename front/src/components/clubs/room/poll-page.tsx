@@ -13,6 +13,7 @@ import { formatDate, formatTime } from "@/lib/format";
 import { authorsOf, BookPicker } from "./book-picker";
 import { PollFormModal } from "./poll-form-modal";
 import { RoomPage } from "./room-page";
+import { ChangeBookModal } from "./schedule-page";
 import { useClubRoom } from "./room-provider";
 
 /** 09 So'rovnoma (K-Poll): voting, member nominations with moderator approval, past polls. */
@@ -112,6 +113,8 @@ function PollView({ poll, onChanged }: { poll: GetVotingPoll; onChanged(): void 
   const toast = useToast();
   const { user } = useSession();
   const clubId = room.clubId;
+  // Poll winner → next read: managers confirm it themselves (FR-CLB-17); it is never set automatically.
+  const [nextRead, setNextRead] = useState<GetWork | null>(null);
   const details = useQuery(() => api.activities.pollDetails(clubId, poll.id), [clubId, poll.id]);
   const results = useQuery(() => api.activities.pollResults(clubId, poll.id), [clubId, poll.id]);
   const votes = useQuery(() => api.activities.votes(clubId, poll.id), [clubId, poll.id]);
@@ -249,6 +252,11 @@ function PollView({ poll, onChanged }: { poll: GetVotingPoll; onChanged(): void 
                         G&apos;olib
                       </Tag>
                     )}
+                    {winner && room.isManager && work && room.read?.session.work_id !== r.work_id && (
+                      <Button size="sm" variant="secondary" onClick={() => setNextRead(work)}>
+                        Keyingi kitob qilish
+                      </Button>
+                    )}
                   </div>
                   <p className="mt-0.5 truncate text-sm text-muted">
                     {[work ? authorsOf(work) : null, nom && nom.nominated_by_id ? `${name(nom.nominated_by_id, nom.nominated_by_username)} qo'shdi` : null].filter(Boolean).join(" · ")}
@@ -356,6 +364,7 @@ function PollView({ poll, onChanged }: { poll: GetVotingPoll; onChanged(): void 
           </>
         }
       />
+      <ChangeBookModal open={!!nextRead} onClose={() => setNextRead(null)} read={room.read} presetWork={nextRead} />
     </>
   );
 }

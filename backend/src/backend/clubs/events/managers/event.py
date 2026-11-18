@@ -149,6 +149,12 @@ class ClubEventManager:
             if request.end_at <= datetime.now(timezone.utc):
                 raise EventDateInPastError("Event end time can not be in past")
 
+        # Check the event's final times, combining what is sent with what is stored.
+        start_at = request.start_at or event.start_at
+        end_at = request.end_at or event.end_at
+        if start_at >= end_at:
+            raise EventDateInPastError("Event start can not be after its end")
+
         response = await self.event_repo.update_event(
             event=event,
             title=request.title,

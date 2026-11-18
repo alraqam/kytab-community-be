@@ -1,8 +1,9 @@
 from datetime import datetime
 from enum import Enum
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, Field, field_validator
+
+from src.backend.core.time import ensure_known_timezone
 
 
 class NotificationCategory(str, Enum):
@@ -162,9 +163,4 @@ class UpdateNotificationSchedule(BaseModel):
         Raises:
             ValueError: When the time zone is unknown.
         """
-        if value is not None:
-            try:
-                ZoneInfo(value)
-            except (ZoneInfoNotFoundError, ValueError):
-                raise ValueError("Unknown time zone")
-        return value
+        return ensure_known_timezone(value)
