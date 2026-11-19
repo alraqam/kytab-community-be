@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.library.goodreads_import.models.goodreads_import import GoodreadsImportRow
 from src.backend.library.goodreads_import.schemas.goodreads_import import GoodreadsImportRowStatus
+from src.backend.core.locks import lock_row
 
 
 @dataclass
@@ -91,3 +92,15 @@ class GoodreadsImportRowRepository:
         result = await self.session.execute(stmt)
         rows = list(result.scalars().all())
         return rows
+
+    async def lock(
+            self,
+            row: GoodreadsImportRow,
+    ) -> None:
+        """Locks the row row until the request commits and reloads it, so a concurrent request
+        deciding on the same row waits and then sees the outcome.
+
+        Args:
+            row: GoodreadsImportRow instance to lock.
+        """
+        await lock_row(self.session, row)

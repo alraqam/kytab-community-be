@@ -74,9 +74,10 @@ class LibrarianSeriesRouter:
     async def add_series_to_work(
             self,
             request: AddWorkToSeries,
+            series: Series = Depends(get_series_or_404),
     ):
-        """Links a work to a series."""
-        await self.manager.add_work_to_series(request)
+        """Links a work to the series in the URL."""
+        await self.manager.add_work_to_series(request.model_copy(update={"series_id": series.id}))
 
     @router.put(
         "/{series_id}/work/{work_id}/remove",

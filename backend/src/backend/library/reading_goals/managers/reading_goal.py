@@ -1,6 +1,9 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.identity.profile.permissions.profile import ensure_profile_visible
+from src.backend.identity.users.repository.user import UserRepository
+
 from src.backend.identity.auth.models.auth import User
 from src.backend.library.reading_goals.dependencies.reading_goal import is_goal_owner
 from src.backend.library.reading_goals.exceptions.reading_goal import ReadingGoalAlreadyExistsError, ReadingGoalNotFoundError
@@ -18,6 +21,7 @@ class ReadingGoalManager:
     ):
         self.session = session
         self.goal_repo = ReadingGoalRepository(session)
+        self.user_repo = UserRepository(session)
 
     async def create_goal(
             self,
@@ -107,6 +111,26 @@ class ReadingGoalManager:
         """
         result = await self.goal_repo.get_user_goals(user_id=user.id)
         return result
+
+    async def get_visible_goal(
+            self,
+            viewer: User,
+            goal_id: int,
+    ) -> ReadingGoal:
+        """Returns a goal to its owner, or to others when the owner's profile is visible (FR-PRO-04).
+
+        Args:
+            viewer: User asking.
+            goal_id: ID of the goal.
+
+        Returns:
+            The ReadingGoal.
+        """
+        goal = await self.get_goal_by_id(goal_id)
+        if goal.user_id != viewer.id:
+            owner = await self.user_repo.get_user_by_id(goal.user_id)
+            await ensure_profile_visible(viewer, owner, self.session)
+        return goal
 
     async def get_goal_by_id(
             self,

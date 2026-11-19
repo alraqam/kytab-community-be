@@ -41,6 +41,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/foydalanuvchilar", label: "Foydalanuvchilar", icon: Users, need: "staff" },
   { href: "/admin/klublar", label: "Klublar", icon: Building2, need: "staff" },
   { href: "/admin/elonlar", label: "E'lonlar", icon: Megaphone, need: "staff" },
+  { href: "/admin/kitob-takliflari", label: "Kitob takliflari", icon: Inbox, need: "admin" },
   { href: "/admin/bayroqlar", label: "Funksiya bayroqlari", icon: ToggleRight, need: "admin" },
   { href: "/admin/jurnal", label: "Audit jurnali", icon: ScrollText, need: "admin" },
 ];

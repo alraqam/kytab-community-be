@@ -2,6 +2,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.follow.repository.follow import FollowRepository
+from src.backend.identity.profile.permissions.profile import ensure_profile_visible
+from src.backend.identity.users.repository.user import UserRepository
 from src.backend.library.shelf.permissions.shelf import is_shelf_owner
 from src.backend.library.shelf.exceptions.shelf import ShelfAlreadyExistsError, DefaultShelfError, ShelfNotFoundError, \
     PrivateShelfError
@@ -22,6 +24,7 @@ class ShelfManager:
         self.session = session
         self.shelf_repo = ShelfRepository(session)
         self.follow_repo = FollowRepository(session)
+        self.user_repo = UserRepository(session)
 
     async def ensure_shelf_access(
             self,
@@ -50,6 +53,47 @@ class ShelfManager:
             is_follower = await self.follow_repo.is_following_user(current_user.id, user.id)
             if not is_follower:
                 raise PrivateShelfError("Shelf is followers only")
+
+    async def ensure_can_view_shelf(
+            self,
+            shelf: Shelf,
+            viewer: User,
+    ) -> None:
+        """Checks the viewer may see this shelf and what is on it (FR-PRO-03, NFR-SEC-03).
+
+        Owners always may. Others need the owner's profile to be visible to them (which also
+        hides soft-deleted accounts) and the shelf's own visibility to allow it.
+
+        Args:
+            shelf: Shelf being read.
+            viewer: User reading it.
+
+        Raises:
+            UserNotFoundError: When the owner's account is soft-deleted.
+            PrivateProfileError / NotUserFollowerError: When the owner's profile hides it.
+            PrivateShelfError: When the shelf's own visibility hides it.
+        """
+        if viewer.id == shelf.user_id:
+            return
+        owner = await self.user_repo.get_user_by_id(shelf.user_id)
+        await ensure_profile_visible(viewer, owner, self.session)
+        await self.ensure_shelf_access(shelf, viewer, owner)
+
+    async def visible_shelf_ids(
+            self,
+            owner: User,
+            viewer: User,
+    ) -> list[int]:
+        """IDs of the owner's shelves the viewer may see (all of them for the owner).
+
+        Args:
+            owner: User whose shelves are listed.
+            viewer: User looking.
+
+        Returns:
+            List of shelf IDs.
+        """
+        return [shelf.id for shelf in await self.get_user_shelves(owner, viewer)]
 
     async def create_default_shelves(
             self,
@@ -188,6 +232,7 @@ class ShelfManager:
         Returns:
             List of Shelf instances the current user may view.
         """
+        await ensure_profile_visible(current_user, user, self.session)
         shelves = await self.shelf_repo.get_user_shelves(user.id)
         result = []
         for shelf in shelves:

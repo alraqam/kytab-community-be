@@ -36,5 +36,9 @@ class SeriesWorkLinkExistsError(Conflict):
 class InvalidWorkEditionError(Conflict):
     """Raised when an edition does not belong to the expected work."""
 
+class GenreSlugExistsError(Conflict):
+    """Raised when another genre already uses the slug."""
+
+
 class DuplicateMergeError(Conflict):
     """Raised when attempting to merge a work into itself."""

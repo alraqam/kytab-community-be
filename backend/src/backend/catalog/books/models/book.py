@@ -106,7 +106,11 @@ class Genre(Base, IntIdMixin):
     __tablename__ = "genres"
 
     name = Column(String(512), nullable=False)
-    slug  = Column(Text, nullable=False)
+    slug = Column(Text, nullable=False)
+
+    __table_args__ = (
+        Index("uq_genres_slug", "slug", unique=True),
+    )
 
 class WorkGenre (Base, IntIdMixin):
     """ORM model linking a Work to a Genre."""

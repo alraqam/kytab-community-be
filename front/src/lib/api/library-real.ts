@@ -2,10 +2,11 @@
  * `api.library` over the FastAPI backend. Screens get view models, so this
  * file joins several endpoints per call.
  */
-import { localDay, sortBooks, starBucket } from "@/lib/library/catalog";
+import { localDay, starBucket } from "@/lib/library/catalog";
 import { STATUS_ORDER } from "@/lib/library/labels";
 import { ApiError, request, tokens } from "./http";
 import type { LibraryApi } from "./library-contract";
+import { CATALOG_PAGE_MAX, type PageResult } from "./types";
 import type {
   AuthUser,
   BookListItem,
@@ -222,13 +223,12 @@ export const realLibraryApi: LibraryApi = {
   books: {
     async list({ q, genre, sort = "popular", page = 1, size = 10 }) {
       const term = q?.trim();
-      // /books/ searches the catalog and falls back to Open Library on a miss.
-      let works = term ? await request<GetWork[]>("/books/", { query: { q: term } }) : await request<GetWork[]>("/works/");
-      if (genre) works = works.filter((w) => w.genres.some((g) => g.slug === genre));
-      // Every work carries its rating summary, so all sorts run on the full list.
-      const ordered = sortBooks(withRatings(works), sort);
-      const items = ordered.slice((page - 1) * size, page * size);
-      return { items, page, total_items: ordered.length, has_next_page: page * size < ordered.length };
+      // The backend searches (title, author, ISBN, series), filters by genre, sorts and pages.
+      // /books/ also falls back to Open Library when a search finds nothing in the catalog.
+      const result = await request<PageResult<GetWork>>(term ? "/books/" : "/works/", {
+        query: { q: term || undefined, genre: genre || undefined, sort, page, size },
+      });
+      return { items: withRatings(result.items), page: result.page, total_items: result.total_items, has_next_page: result.has_next_page };
     },
     async get(workId) {
       const [work, edition, reviews, shelved] = await Promise.all([
@@ -240,7 +240,11 @@ export const realLibraryApi: LibraryApi = {
       return { work, edition, rating: summarize(reviews), shelved_count: shelved?.shelved_count ?? null };
     },
     async similar(workId, limit = 3) {
-      const [work, all] = await Promise.all([getWork(workId), request<GetWork[]>("/works/")]);
+      const [work, page] = await Promise.all([
+        getWork(workId),
+        request<PageResult<GetWork>>("/works/", { query: { sort: "popular", size: CATALOG_PAGE_MAX } }),
+      ]);
+      const all = page.items;
       const score = (w: GetWork) =>
         (w.authors.some((a) => work.authors.some((b) => a.id === b.id)) ? 2 : 0) +
         w.genres.filter((g) => work.genres.some((x) => x.id === g.id)).length;

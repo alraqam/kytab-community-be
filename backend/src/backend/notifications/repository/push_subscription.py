@@ -45,6 +45,7 @@ class PushSubscriptionRepository:
             subscription: PushSubscription,
             p256dh: str,
             auth: str,
+            user_id: int | None = None,
     ) -> None:
         """Updates an existing subscription's encryption keys.
 
@@ -55,6 +56,8 @@ class PushSubscriptionRepository:
         """
         subscription.p256dh = p256dh
         subscription.auth = auth
+        if user_id is not None:
+            subscription.user_id = user_id
         await self.session.flush()
 
     async def delete_by_endpoint(

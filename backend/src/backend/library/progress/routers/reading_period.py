@@ -80,7 +80,7 @@ class ReadingPeriodRouter:
             self,
     ):
         """Fetches all reading periods for the shelf item."""
-        result = await self.period_manager.get_shelf_item_periods(self.shelf_item)
+        result = await self.period_manager.get_shelf_item_periods(self.shelf_item, self.user, self.shelf)
         return result
 
     @router.get(
@@ -96,7 +96,7 @@ class ReadingPeriodRouter:
             reading_period: ReadingPeriod = Depends(get_reading_period_or_404)
     ):
         """Fetches a reading period by ID."""
-        return reading_period
+        return await self.period_manager.get_visible_reading_period(self.user, self.shelf, reading_period)
 
     @router.get(
         "/user/{user_id}",

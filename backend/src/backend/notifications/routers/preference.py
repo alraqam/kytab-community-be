@@ -102,11 +102,11 @@ class NotificationPreferenceRouter:
         summary="getting notification preference by id",
         response_model=GetNotificationPreference,
         status_code=status.HTTP_200_OK,
-        responses=error_responses(401),
+        responses=error_responses(401, 403, 404),
     )
     async def get_preference_by_id(
             self,
             preference: NotificationPreference = Depends(get_notification_preference_or_404)
     ):
-        """Fetches a single notification preference by ID."""
-        return preference
+        """Fetches one of the current user's notification preferences by ID."""
+        return await self.manager.get_user_preference(self.user, preference)

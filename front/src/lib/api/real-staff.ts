@@ -54,11 +54,11 @@ export const realStaffApi: StaffApi = {
       request<GetLibrarianSubmission[]>("/librarian/submission/", {
         query: { ...q(filter.q), status: filter.status, order_by: "-created_at" },
       }),
-    approve: (id) => put(`/librarian/submission/${id}/approve`),
+    approve: (id, workId) => put(`/librarian/submission/${id}/approve`, workId ? { resulting_work_id: workId } : undefined),
     reject: (id) => put(`/librarian/submission/${id}/reject`),
     setWork: (id, workId) => put(`/librarian/submission/${id}/set-work`, { resulting_work_id: workId }),
     works: {
-      list: (term) => request<GetWork[]>("/works/", { query: q(term) }),
+      list: (term) => request<PageResult<GetWork>>("/works/", { query: { ...q(term), size: 50 } }).then((r) => r.items),
       create: (body) => post<GetWork>("/librarian/work/", body),
       update: (id, body) => put(`/librarian/work/${id}`, body),
       remove: (id) => del(`/librarian/work/${id}`),

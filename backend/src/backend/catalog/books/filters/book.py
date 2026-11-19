@@ -1,18 +1,7 @@
 from fastapi_filter.contrib.sqlalchemy import Filter
 
-from src.backend.catalog.books.models.book import Author, Edition, Genre, Series, Work
+from src.backend.catalog.books.models.book import Author, Edition, Genre, Series
 
-
-class WorkFilter(Filter):
-    """Filter and sort parameters for querying the Work model."""
-
-    q: str | None = None
-    order_by: list[str] | None = None
-
-    class Constants(Filter.Constants):
-        model = Work
-        search_model_fields = ("canonical_title", "description")
-        search_field_name = "q"
 
 class EditionFilter(Filter):
     """Filter and sort parameters for querying the Edition model."""

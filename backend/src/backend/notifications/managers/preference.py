@@ -9,7 +9,9 @@ from src.backend.notifications.exceptions.notification import NotificationPrefer
     NotificationPreferenceAlreadyExistsError
 from src.backend.notifications.models.notification import NotificationPreference
 from src.backend.notifications.repository.preference import NotificationPreferenceRepository
-from src.backend.notifications.schemas.notification import CreateNotificationPreference, UpdateNotificationPreference
+from src.backend.notifications.schemas.notification import CreateNotificationPreference, UpdateNotificationPreference, \
+    NotificationCategory, DigestFrequency
+from src.backend.clubs.club_membership.permissions.membership import is_club_member
 
 
 class NotificationPreferenceManager:
@@ -42,7 +44,10 @@ class NotificationPreferenceManager:
             NotificationPreferenceAlreadyExistsError: When a preference for this category and club already exists.
         """
         if request.club_id:
-            await self.club_manager.get_club_by_id(request.club_id)
+            # Per-club settings are for members (FR-CLB-22); strangers get "not found" for
+            # private and secret clubs, so the club name never comes back to them.
+            club = await self.club_manager.get_club_by_id(request.club_id)
+            await is_club_member(club, user, self.session)
         try:
             result = await self.preference_repo.create_preference(
                 user_id=user.id,
@@ -107,11 +112,27 @@ class NotificationPreferenceManager:
             self,
             user: User,
     ) -> None:
-        """Mutes all of a user's notification preferences.
+        """Mutes all of a user's notifications (global mute, FR-NTF-04).
+
+        Categories the user never configured get a muted general preference too, so the mute
+        covers everything. Those rows keep the "no preference" defaults (in-app only), so
+        unmuting later restores exactly what the user had.
 
         Args:
-            user: User whose preferences should be muted.
+            user: User whose notifications should be muted.
         """
+        configured = {p.category for p in await self.preference_repo.get_user_preferences(user.id) if p.club_id is None}
+        for category in NotificationCategory:
+            if category.value not in configured:
+                await self.preference_repo.create_preference(
+                    user_id=user.id,
+                    category=category.value,
+                    club_id=None,
+                    in_app_enabled=True,
+                    email_enabled=False,
+                    push_enabled=False,
+                    digest_frequency=DigestFrequency.none.value,
+                )
         await self.preference_repo.mute_all(user.id)
         await self.session.commit()
 
@@ -141,6 +162,26 @@ class NotificationPreferenceManager:
         """
         result = await self.preference_repo.get_user_preferences(user.id)
         return result
+
+    async def get_user_preference(
+            self,
+            user: User,
+            preference: NotificationPreference,
+    ) -> NotificationPreference:
+        """Returns one of the user's preferences.
+
+        Args:
+            user: User asking; must own the preference.
+            preference: NotificationPreference instance.
+
+        Returns:
+            The preference.
+
+        Raises:
+            IsNotNotificationPreferenceOwnerError: When the user does not own the preference.
+        """
+        await is_notification_preference_owner(user, preference)
+        return preference
 
     async def get_preference(
             self,

@@ -113,12 +113,16 @@ class AnnouncementRepository:
     async def get_published_announcements(
             self,
     ) -> list[Announcement]:
-        """Lists all published announcements.
+        """Lists all published announcements, newest first.
 
         Returns:
             List of published Announcement instances.
         """
-        stmt = select(Announcement).where(Announcement.is_published == True)
+        stmt = (
+            select(Announcement)
+            .where(Announcement.is_published == True)
+            .order_by(Announcement.published_at.desc(), Announcement.id.desc())
+        )
         result = await self.session.execute(stmt)
         return result.scalars().all()
 

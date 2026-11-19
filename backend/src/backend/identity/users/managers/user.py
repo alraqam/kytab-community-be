@@ -184,16 +184,24 @@ class UserManager:
     async def delete_user(
             self,
             user: User,
+            deactivate: bool = False,
     ) -> None:
-        """Soft-deletes a user, revokes all of their active sessions, and hands a platform moderator's clubs to the others.
+        """Soft-deletes a user, revokes their sessions, and hands a platform moderator's clubs to the others.
+
+        A user deleting their own account can restore it by signing in during the grace period.
+        Staff deletions pass deactivate=True: sign-in refuses inactive accounts before restoring
+        deleted ones, so the user cannot undo the deletion.
 
         Args:
             user: User instance to delete.
+            deactivate: Also deactivate the account (staff deletion).
         """
         was_eligible = self._is_eligible_manager(user.role, user.is_active, user.is_deleted)
         sessions = await self.session_repo.get_user_active_sessions(user.id)
         for session in sessions:
             await self.session_repo.delete(session)
+        if deactivate:
+            await self.user_repo.update_activity(user, False)
         await self.user_repo.update_delete(user, True)
         await self._sync_club_assignments(user, was_eligible)
         await self.session.commit()

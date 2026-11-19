@@ -156,6 +156,8 @@ class ReadingPeriodManager:
     async def get_shelf_item_periods(
             self,
             shelf_item: ShelfItem,
+            viewer: User | None = None,
+            shelf: Shelf | None = None,
     ) -> list[ReadingPeriod]:
         """Lists all reading periods for a shelf item.
 
@@ -165,6 +167,8 @@ class ReadingPeriodManager:
         Returns:
             List of matching ReadingPeriod instances.
         """
+        if viewer is not None and shelf is not None:
+            await self.shelf_manager.ensure_can_view_shelf(shelf, viewer)
         result = await self.reading_period_repo.get_shelf_item_periods(shelf_item.id)
         return result
 
@@ -187,6 +191,16 @@ class ReadingPeriodManager:
         if not result:
             raise ReadingPeriodNotFound("Reading period not found")
         return result
+
+    async def get_visible_reading_period(
+            self,
+            viewer: User,
+            shelf: Shelf,
+            reading_period: ReadingPeriod,
+    ) -> ReadingPeriod:
+        """Returns a reading period if the viewer may see the shelf its book is on."""
+        await self.shelf_manager.ensure_can_view_shelf(shelf, viewer)
+        return reading_period
 
     async def get_edition_by_reading_period(
             self,
@@ -222,6 +236,10 @@ class ReadingPeriodManager:
         Raises:
             PrivateShelfError: When the current user is not permitted to view the shelf.
         """
-        await self.shelf_manager.ensure_shelf_access(shelf, current_user, user)
-        periods = await self.reading_period_repo.get_user_reading_periods(user.id)
-        return periods
+        # Only periods of books on shelves this viewer may see; one public shelf must not
+        # expose the rest of the user's reading.
+        if shelf.user_id != user.id:
+            raise ShelfNotFoundError("Shelf not found")
+        await self.shelf_manager.ensure_can_view_shelf(shelf, current_user)
+        visible = await self.shelf_manager.visible_shelf_ids(user, current_user)
+        return await self.reading_period_repo.get_periods_in_shelves(visible)

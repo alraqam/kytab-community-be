@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.backend.catalog.librarian.filters.librarian import LibrarianSubmissionFilter
 from src.backend.catalog.librarian.models.librarian import LibrarianSubmission
 from src.backend.catalog.librarian.schemas.librarian import LibrarianSubmissionStatus
+from src.backend.core.locks import lock_row
 
 
 @dataclass
@@ -120,3 +121,15 @@ class LibrarianSubmissionRepository:
         result = await self.session.execute(stmt)
         submission = result.scalar_one_or_none()
         return submission
+
+    async def lock(
+            self,
+            submission: LibrarianSubmission,
+    ) -> None:
+        """Locks the submission row until the request commits and reloads it, so a concurrent request
+        deciding on the same submission waits and then sees the outcome.
+
+        Args:
+            submission: LibrarianSubmission instance to lock.
+        """
+        await lock_row(self.session, submission)

@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.library.shelf.managers.shelf import ShelfManager
 from src.backend.library.shelf.models.shelf import Shelf
+from src.backend.library.shelf.exceptions.shelf import ShelfNotFoundError
 from src.backend.library.progress.exceptions.progress import ActiveReadingPeriodError
 from src.backend.library.progress.managers.reading_period import ReadingPeriodManager
 from src.backend.identity.auth.models.auth import User
@@ -55,6 +56,7 @@ class ProgressLogManager:
             IsNotShelfOwnerError: When the user does not own the shelf backing the
                 reading period while marking it as finished.
         """
+        await self.reading_period_manager.is_reading_period_owner(user, reading_period)
         if reading_period.finished_at is not None:
             raise ActiveReadingPeriodError("Reading period already finished")
 
@@ -135,6 +137,16 @@ class ProgressLogManager:
             raise ProgressLogNotFound("Progress log not found")
         return result
 
+    async def get_visible_progress_log(
+            self,
+            viewer: User,
+            shelf: Shelf,
+            log: ProgressLog,
+    ) -> ProgressLog:
+        """Returns a progress log (with its note) if the viewer may see the book's shelf."""
+        await self.shelf_manager.ensure_can_view_shelf(shelf, viewer)
+        return log
+
     async def get_user_today_progress_log(
             self,
             user: User,
@@ -198,9 +210,11 @@ class ProgressLogManager:
         Raises:
             PrivateShelfError: When the current user is not permitted to view the shelf.
         """
-        await self.shelf_manager.ensure_shelf_access(shelf, current_user, user)
-        logs = await self.log_repo.get_user_progress_logs(user.id)
-        return logs
+        if shelf.user_id != user.id:
+            raise ShelfNotFoundError("Shelf not found")
+        await self.shelf_manager.ensure_can_view_shelf(shelf, current_user)
+        visible = await self.shelf_manager.visible_shelf_ids(user, current_user)
+        return await self.log_repo.get_logs_in_shelves(user.id, visible)
 
     async def estimate_reading_pace(
             self,

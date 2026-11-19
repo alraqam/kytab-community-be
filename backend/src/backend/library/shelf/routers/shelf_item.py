@@ -125,8 +125,8 @@ class ShelfItemRouter:
     )
     async def get_shelf_item_by_id(
             self,
-            shelf_item_id: int
+            shelf_item: ShelfItem = Depends(get_shelf_item_or_404),
     ):
         """Fetches a single shelf item by ID."""
-        result = await self.shelf_item_manager.get_shelf_item_by_id(shelf_item_id)
+        result = await self.shelf_item_manager.get_visible_shelf_item(self.user, self.shelf, shelf_item)
         return result

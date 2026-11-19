@@ -1,7 +1,7 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.backend.catalog.books.exceptions.book import GenreNotFoundError, WorkNotFoundError, GenreWorkLinkExistsError
+from src.backend.catalog.books.exceptions.book import GenreNotFoundError, WorkNotFoundError, GenreWorkLinkExistsError, GenreSlugExistsError
 from src.backend.catalog.books.filters.book import GenreFilter
 from src.backend.catalog.books.models.book import Genre, Work
 from src.backend.catalog.books.repository.genre import GenreRepository
@@ -36,6 +36,7 @@ class GenreManager:
         Returns:
             Newly created Genre instance.
         """
+        await self._ensure_slug_free(request.slug)
         genre = await self.genre_repo.create_genre(name=request.name, slug=request.slug)
         await self.session.commit()
         return genre
@@ -58,9 +59,29 @@ class GenreManager:
             GenreNotFoundError: When no genre with the given ID exists.
         """
         genre = await self.get_genre_by_id(genre_id)
+        if request.slug is not None:
+            await self._ensure_slug_free(request.slug, except_genre_id=genre.id)
         await self.genre_repo.update_genre(genre, name=request.name, slug=request.slug)
         await self.session.commit()
         return genre
+
+    async def _ensure_slug_free(
+            self,
+            slug: str,
+            except_genre_id: int | None = None,
+    ) -> None:
+        """Verifies that no other genre uses the slug.
+
+        Args:
+            slug: Slug to check.
+            except_genre_id: Genre being edited, which may keep its own slug.
+
+        Raises:
+            GenreSlugExistsError: When another genre already has this slug.
+        """
+        existing = await self.genre_repo.get_genre_by_slug(slug)
+        if existing and existing.id != except_genre_id:
+            raise GenreSlugExistsError("A genre with this slug already exists")
 
     async def delete_genre(
             self,

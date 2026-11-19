@@ -2,6 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.catalog.books.schemas import PageRequest, PageResult
 
+from src.backend.clubs.club_membership.permissions.membership import can_preview_club, can_view_club
 from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, ensure_staff_club_access, \
     has_staff_club_access
 from src.backend.clubs.clubs.repository.club import ClubRepository
@@ -123,9 +124,13 @@ class ComplaintManager:
             case ComplaintObjectType.comment:
                 await self.comment_manager.get_comment_by_id(request.object_id)
             case ComplaintObjectType.post:
-                await self.post_manager.get_post_by_id(request.object_id)
+                post = await self.post_manager.get_post_by_id(request.object_id)
+                thread = await self.thread_repo.get_thread_by_id(post.thread_id)
+                club = await self.club_manager.get_club_by_id(thread.club_id)
+                await can_view_club(club, user, self.session, viewed=f"post {post.id} to report it")
             case ComplaintObjectType.club:
-                await self.club_manager.get_club_by_id(request.object_id)
+                club = await self.club_manager.get_club_by_id(request.object_id)
+                await can_preview_club(club, user, self.session)
             case ComplaintObjectType.user:
                 await self.user_manager.get_user_by_id(request.object_id)
 
@@ -139,28 +144,42 @@ class ComplaintManager:
         await self.session.commit()
         return await self.complaint_repo.get_complaint_by_id(result.id)
 
-    async def _mark_resolved(
+    async def _claim(
             self,
             user: User,
             complaint: Complaint,
             status: str,
-            notification_title: str,
     ) -> None:
-        """Stamps a complaint resolved with the given status and notifies the reporter.
+        """Stamps the decision on a locked pending complaint, without committing.
+
+        Called right after the checks, before the action itself: whatever the action commits
+        (a suspension, a deleted post, a warning) commits this status with it, so a moderator
+        acting on the same complaint at the same time sees it is no longer pending. If the
+        action fails before committing, the claim is rolled back with it.
 
         Args:
-            user: Moderator resolving the complaint.
-            complaint: Complaint instance to resolve.
+            user: Moderator deciding the complaint.
+            complaint: Complaint instance, already locked.
             status: Terminal status to apply (reviewed or dismissed).
-            notification_title: Title of the notification sent to the reporter.
         """
         await self.complaint_repo.resolve_complaint(
             user_id=user.id,
             complaint=complaint
         )
         await self.complaint_repo.update_complaint_status(complaint, status)
-        await self.session.commit()
 
+    async def _notify_reporter(
+            self,
+            complaint: Complaint,
+            notification_title: str,
+    ) -> None:
+        """Commits the decision and tells the reporter how their report was handled.
+
+        Args:
+            complaint: Decided complaint.
+            notification_title: Title of the notification sent to the reporter.
+        """
+        await self.session.commit()
         reporter = await self.user_manager.get_user_by_id(complaint.reporter_id)
         await self.notification_manager.notify(
             reporter,
@@ -185,10 +204,12 @@ class ComplaintManager:
             ComplaintStatusError: When the complaint is not pending.
             PermissionDeniedError: When a platform moderator handles a complaint about a club not assigned to them.
         """
+        await self.complaint_repo.lock(complaint)
         if complaint.status != ComplaintStatus.pending:
             raise ComplaintStatusError("Complaint status error")
         await self._ensure_can_handle(user, complaint)
-        await self._mark_resolved(user, complaint, ComplaintStatus.reviewed, "Your report has been reviewed")
+        await self._claim(user, complaint, ComplaintStatus.reviewed)
+        await self._notify_reporter(complaint, "Your report has been reviewed")
 
     async def dismiss_complaint(
             self,
@@ -205,10 +226,12 @@ class ComplaintManager:
             ComplaintStatusError: When the complaint is not pending.
             PermissionDeniedError: When a platform moderator handles a complaint about a club not assigned to them.
         """
+        await self.complaint_repo.lock(complaint)
         if complaint.status != ComplaintStatus.pending:
             raise ComplaintStatusError("Complaint status error")
         await self._ensure_can_handle(user, complaint)
-        await self._mark_resolved(user, complaint, ComplaintStatus.dismissed, "Your report has been dismissed")
+        await self._claim(user, complaint, ComplaintStatus.dismissed)
+        await self._notify_reporter(complaint, "Your report has been dismissed")
 
     async def _get_target_user(
             self,
@@ -254,9 +277,11 @@ class ComplaintManager:
             PermissionDeniedError: When a platform moderator handles a complaint about a club not assigned to them.
             InvalidComplaintActionError: When the complaint's object type doesn't support content removal.
         """
+        await self.complaint_repo.lock(complaint)
         if complaint.status != ComplaintStatus.pending:
             raise ComplaintStatusError("Complaint status error")
         await self._ensure_can_handle(user, complaint)
+        await self._claim(user, complaint, ComplaintStatus.reviewed)
 
         match complaint.object_type:
             case ComplaintObjectType.review:
@@ -271,7 +296,7 @@ class ComplaintManager:
             case _:
                 raise InvalidComplaintActionError("Only reviews, comments, and posts support content removal")
 
-        await self._mark_resolved(user, complaint, ComplaintStatus.reviewed, "Your report has been reviewed")
+        await self._notify_reporter(complaint, "Your report has been reviewed")
 
     async def warn_complaint_target(
             self,
@@ -290,9 +315,11 @@ class ComplaintManager:
             ComplaintStatusError: When the complaint is not pending.
             PermissionDeniedError: When a platform moderator handles a complaint about a club not assigned to them.
         """
+        await self.complaint_repo.lock(complaint)
         if complaint.status != ComplaintStatus.pending:
             raise ComplaintStatusError("Complaint status error")
         await self._ensure_can_handle(user, complaint)
+        await self._claim(user, complaint, ComplaintStatus.reviewed)
 
         target = await self._get_target_user(complaint)
         await self.notification_manager.notify(
@@ -303,7 +330,7 @@ class ComplaintManager:
             object_type=NotificationObjectType.complaint,
             object_id=complaint.id,
         )
-        await self._mark_resolved(user, complaint, ComplaintStatus.reviewed, "Your report has been reviewed")
+        await self._notify_reporter(complaint, "Your report has been reviewed")
 
     async def suspend_complaint_target(
             self,
@@ -321,14 +348,16 @@ class ComplaintManager:
             PermissionDeniedError: When a platform moderator handles a complaint about a club not assigned to them.
             PermissionDeniedError: When a platform moderator targets a staff account.
         """
+        await self.complaint_repo.lock(complaint)
         if complaint.status != ComplaintStatus.pending:
             raise ComplaintStatusError("Complaint status error")
         await self._ensure_can_handle(user, complaint)
 
         target = await self._get_target_user(complaint)
         ensure_can_moderate_user(user, target)
+        await self._claim(user, complaint, ComplaintStatus.reviewed)
         await self.user_manager.update_user_activity(target, UpdateUserActivity(is_active=False))
-        await self._mark_resolved(user, complaint, ComplaintStatus.reviewed, "Your report has been reviewed")
+        await self._notify_reporter(complaint, "Your report has been reviewed")
 
     async def ban_complaint_target(
             self,
@@ -346,14 +375,17 @@ class ComplaintManager:
             PermissionDeniedError: When a platform moderator handles a complaint about a club not assigned to them.
             PermissionDeniedError: When a platform moderator targets a staff account.
         """
+        await self.complaint_repo.lock(complaint)
         if complaint.status != ComplaintStatus.pending:
             raise ComplaintStatusError("Complaint status error")
         await self._ensure_can_handle(user, complaint)
 
         target = await self._get_target_user(complaint)
         ensure_can_moderate_user(user, target)
+        await self._claim(user, complaint, ComplaintStatus.reviewed)
+        await self.user_manager.update_user_activity(target, UpdateUserActivity(is_active=False))
         await self.user_manager.delete_user(target)
-        await self._mark_resolved(user, complaint, ComplaintStatus.reviewed, "Your report has been reviewed")
+        await self._notify_reporter(complaint, "Your report has been reviewed")
 
     async def get_club_complaints(
             self,
@@ -401,6 +433,7 @@ class ComplaintManager:
         if complaint.id not in [c.id for c in club_complaints]:
             raise ComplaintNotFoundError("Complaint not found in this club")
 
+        await self.complaint_repo.lock(complaint)
         if complaint.status != ComplaintStatus.pending:
             raise ComplaintStatusError("Complaint status error")
 

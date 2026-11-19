@@ -28,6 +28,24 @@ async def is_librarian(
         raise PermissionDeniedError("Permission denied")
     return user
 
+async def is_librarian_or_admin(
+        user: User = Depends(get_current_user)
+) -> User:
+    """FastAPI dependency for read access to the librarian queue: librarians and admins (FR-ADM-01).
+
+    Args:
+        user: Authenticated user injected by get_current_user.
+
+    Returns:
+        The authenticated User instance.
+
+    Raises:
+        PermissionDeniedError: When the user is neither a librarian nor an admin.
+    """
+    if user.role not in (UserRoleEnum.librarian, UserRoleEnum.admin):
+        raise PermissionDeniedError("Permission denied")
+    return user
+
 async def get_librarian_submission_manager(
         session: AsyncSession = Depends(get_db)
 ) -> LibrarianSubmissionManager:

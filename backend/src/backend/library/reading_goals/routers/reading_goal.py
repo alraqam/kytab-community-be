@@ -87,5 +87,5 @@ class ReadingGoalRouter:
             goal_id: int
     ):
         """Fetches a single reading goal by ID."""
-        result = await self.goal_manager.get_goal_by_id(goal_id)
+        result = await self.goal_manager.get_visible_goal(self.user, goal_id)
         return result

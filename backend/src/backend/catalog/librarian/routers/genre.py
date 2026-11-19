@@ -74,9 +74,10 @@ class LibrarianGenreRouter:
     async def add_genre_to_work(
             self,
             request: AddGenreToWork,
+            genre: Genre = Depends(get_genre_or_404),
     ):
-        """Links a genre to a work."""
-        await self.manager.add_genre_to_work(request)
+        """Links the genre in the URL to a work."""
+        await self.manager.add_genre_to_work(request.model_copy(update={"genre_id": genre.id}))
 
     @router.put(
         "/{genre_id}/work/{work_id}/remove",

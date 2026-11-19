@@ -1,5 +1,4 @@
-from fastapi import APIRouter, Depends, status
-from fastapi_filter import FilterDepends
+from fastapi import APIRouter, Depends, Query, status
 from fastapi_utils.cbv import cbv
 
 from src.backend.catalog.books.dependencies.author import get_author_manager
@@ -7,7 +6,7 @@ from src.backend.catalog.books.dependencies.edition import get_edition_manager
 from src.backend.catalog.books.dependencies.genre import get_genre_manager
 from src.backend.catalog.books.dependencies.series import get_series_manager
 from src.backend.catalog.books.dependencies.work import get_work_manager, get_work_or_404
-from src.backend.catalog.books.filters.book import WorkFilter
+from src.backend.catalog.books.schemas import MAX_PAGE_SIZE, PageRequest, PageResult
 from src.backend.catalog.books.managers.author import AuthorManager
 from src.backend.catalog.books.managers.edition import EditionManager
 from src.backend.catalog.books.managers.genre import GenreManager
@@ -18,7 +17,7 @@ from src.backend.catalog.books.schemas.author import GetAuthor
 from src.backend.catalog.books.schemas.edition import GetEdition
 from src.backend.catalog.books.schemas.genre import GetGenre
 from src.backend.catalog.books.schemas.series import GetSeries
-from src.backend.catalog.books.schemas.work import GetWork
+from src.backend.catalog.books.schemas.work import BookSort, GetWork
 from src.backend.clubs.clubs.dependencies.club import get_club_discovery_manager
 from src.backend.clubs.clubs.managers.discovery import ClubDiscoveryManager
 from src.backend.clubs.clubs.schemas.club import GetClubReadingWork
@@ -43,17 +42,21 @@ class WorkRouter:
 
     @router.get(
         "/",
-        summary="getting all works",
-        response_model=list[GetWork],
+        summary="getting catalog works (paginated)",
+        response_model=PageResult[GetWork],
         tags=["works"],
         status_code=status.HTTP_200_OK,
     )
     async def get_works(
             self,
-            filters: WorkFilter = FilterDepends(WorkFilter),
+            q: str | None = Query(default=None, description="Title, author, ISBN or series"),
+            genre: str | None = Query(default=None, description="Genre slug"),
+            sort: BookSort = Query(default=BookSort.popular),
+            page: int = Query(default=1, ge=1),
+            size: int = Query(default=50, ge=1, le=MAX_PAGE_SIZE),
     ):
-        """Returns all works with optional search and sort."""
-        return await self.manager.get_all_works(filters)
+        """Returns one page of catalog works with optional search, genre filter and sort."""
+        return await self.manager.get_works_page(PageRequest(page=page, size=size), q=q, genre=genre, sort=sort)
 
     @router.get(
         "/{work_id}",
@@ -123,7 +126,7 @@ class WorkRouter:
         status_code=status.HTTP_200_OK,
         responses=error_responses(404),
     )
-    async def get_genres_for_work(
+    async def get_series_for_work(
             self,
             work: Work = Depends(get_work_or_404),
     ):

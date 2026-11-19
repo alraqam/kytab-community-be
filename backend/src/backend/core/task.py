@@ -12,7 +12,7 @@ async def task_session():
     Yields:
         AsyncSession: Database session backed by a dedicated engine, disposed on exit.
     """
-    engine = create_async_engine(settings.ASYNC_DATABASE_URL, echo=True)
+    engine = create_async_engine(settings.ASYNC_DATABASE_URL)
     async_session = async_sessionmaker(bind=engine, expire_on_commit=False)
     async with async_session() as session:
         yield session

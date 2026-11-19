@@ -10,6 +10,7 @@ from src.backend.identity.users.dependencies.user import (
     is_staff,
     get_user_or_404,
     ensure_can_moderate_user,
+    ensure_not_self,
 )
 from src.backend.identity.users.filters.user import UserFilter
 from src.backend.identity.users.managers.user import UserManager
@@ -49,6 +50,7 @@ class UserRouter:
             user: User = Depends(get_user_or_404)
     ):
         """Updates the role of the specified user. Admin-only: this is the only way to create a platform moderator."""
+        ensure_not_self(self.user, user)
         await self.manager.update_user_role(user, request)
 
     @router.put(
@@ -64,6 +66,7 @@ class UserRouter:
             user: User = Depends(get_user_or_404)
     ):
         """Updates the active status of the specified user. Platform moderators cannot change staff accounts."""
+        ensure_not_self(self.user, user)
         ensure_can_moderate_user(self.user, user)
         await self.manager.update_user_activity(user, request)
 
@@ -79,8 +82,9 @@ class UserRouter:
             self,
             user: User = Depends(get_user_or_404)
     ):
-        """Permanently deletes the specified user. Admin-only."""
-        await self.manager.delete_user(user)
+        """Deletes the specified user (deactivated, then erased after the grace period). Admin-only."""
+        ensure_not_self(self.user, user)
+        await self.manager.delete_user(user, deactivate=True)
 
     @router.get(
         "/{user_id}",

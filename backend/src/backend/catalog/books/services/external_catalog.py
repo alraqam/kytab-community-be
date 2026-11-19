@@ -16,6 +16,12 @@ OPEN_LIBRARY_URL = "https://openlibrary.org/search.json?"
 DEFAULT_LANGUAGE = "eng"
 
 
+def _user_agent() -> str:
+    """User-Agent for Open Library, with the contact address from settings when one is set."""
+    contact = settings.OPEN_LIBRARY_CONTACT_EMAIL
+    return f"BookClub/1.0 ({contact})" if contact else "BookClub/1.0"
+
+
 async def fetch_from_open_library(query: str, language: str = DEFAULT_LANGUAGE) -> list[dict]:
     """Searches Open Library for books matching the query.
 
@@ -39,7 +45,7 @@ async def fetch_from_open_library(query: str, language: str = DEFAULT_LANGUAGE) 
                     "limit": 10,
                     "fields": "key,title,author_name,description,first_publish_year,number_of_pages_median,id_google,isbn,cover_i",
                 },
-                headers={"User-Agent": "BookClub/1.0 (malikarakh07@gmail.com)"},
+                headers={"User-Agent": _user_agent()},
                 timeout=10.0
             )
             response.raise_for_status()
@@ -97,17 +103,56 @@ def _slugify(name: str) -> str:
 
 async def _link_authors(ol_item: dict, work_id: int, author_repo: AuthorRepository) -> None:
     """Gets-or-creates each Open Library author name and links it to the work."""
-    for name in ol_item.get("author_name", []):
+    for name in dict.fromkeys(ol_item.get("author_name", [])):  # Open Library sometimes repeats a name
         author = await author_repo.get_author_by_name(name) or await author_repo.create_author(name=name)
         await author_repo.add_author_to_work(work_id, author.id)
 
 
 async def _link_genres(genre_names: list[str], work_id: int, genre_repo: GenreRepository) -> None:
     """Gets-or-creates each Google Books category and links it to the work."""
+    seen_slugs: set[str] = set()
     for name in genre_names:
         slug = _slugify(name)
+        if not slug or slug in seen_slugs:
+            continue
+        seen_slugs.add(slug)
         genre = await genre_repo.get_genre_by_slug(slug) or await genre_repo.create_genre(name=name, slug=slug)
         await genre_repo.add_genre_to_work(work_id, genre.id)
+
+
+async def _find_existing_work(
+        ol_item: dict,
+        open_library_id: str,
+        work_repo: WorkRepository,
+        edition_repo: EditionRepository,
+) -> Work | None:
+    """Finds a catalog work the Open Library result duplicates (FR-CAT-04).
+
+    Matches on the Open Library ID, then on any of its ISBNs, then on the same title (case-insensitive)
+    with at least one author of the same name.
+
+    Args:
+        ol_item: Open Library book document.
+        open_library_id: Its Open Library key.
+        work_repo: Work repository.
+        edition_repo: Edition repository.
+
+    Returns:
+        The existing Work, or None when the result is new to the catalog.
+    """
+    edition = await edition_repo.get_edition_by_open_library_id(open_library_id)
+    for isbn in ol_item.get("isbn", []):
+        if edition:
+            break
+        edition = await edition_repo.get_edition_by_isbn(isbn)
+    if edition:
+        return await work_repo.get_work_by_id(edition.work_id)
+
+    author_names = {name.strip().lower() for name in ol_item.get("author_name", [])}
+    for work in await work_repo.get_works_by_title(ol_item.get("title", "")):
+        if author_names & {author.name.strip().lower() for author in work.authors}:
+            return work
+    return None
 
 
 async def cache_work(
@@ -138,9 +183,9 @@ async def cache_work(
     genre_repo = GenreRepository(session)
 
     open_library_id = ol_item.get("key", "")
-    existing_edition = await edition_repo.get_edition_by_open_library_id(open_library_id)
-    if existing_edition:
-        return await work_repo.get_work_by_id(existing_edition.work_id)
+    existing = await _find_existing_work(ol_item, open_library_id, work_repo, edition_repo)
+    if existing:
+        return existing
 
     async with httpx.AsyncClient() as client:
         google_data = await fetch_from_google(ol_item, client)
@@ -166,6 +211,10 @@ async def cache_work(
     isbn_list = ol_item.get("isbn", [])
     isbn = next((i for i in isbn_list if len(i) == 13), None) or (isbn_list[0] if isbn_list else None)
     title = ol_item.get("title", "")
+
+    if google_id and await edition_repo.get_edition_by_google_id(google_id):
+        # Several Open Library works can resolve to one Google volume; the id is unique per edition.
+        google_id = None
 
     work = await work_repo.create_work(
         canonical_title=title,

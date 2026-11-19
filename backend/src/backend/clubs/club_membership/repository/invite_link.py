@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, desc
+from sqlalchemy import desc, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.clubs.club_membership.models.membership import ClubInviteLink
@@ -120,15 +120,33 @@ class ClubInviteLinkRepository:
         self.session.add(link)
         await self.session.flush()
 
-    async def increment_uses(
+    async def claim_use(
             self,
             link: ClubInviteLink
-    ) -> None:
-        """Counts one more use of an invite link.
+    ) -> bool:
+        """Counts one use of the link in a single UPDATE, only while it is under max_uses.
+
+        Concurrent uses wait on the row and re-check the limit, so a one-use link admits one
+        person and no use is lost.
 
         Args:
-            link: ClubInviteLink instance that was used.
+            link: ClubInviteLink instance being used.
+
+        Returns:
+            True if a use was claimed, False when the link is used up.
         """
-        link.uses = (link.uses or 0) + 1
-        self.session.add(link)
-        await self.session.flush()
+        stmt = (
+            update(ClubInviteLink)
+            .where(
+                ClubInviteLink.id == link.id,
+                or_(ClubInviteLink.max_uses.is_(None), ClubInviteLink.uses < ClubInviteLink.max_uses),
+            )
+            .values(uses=ClubInviteLink.uses + 1)
+            .returning(ClubInviteLink.uses)
+            .execution_options(synchronize_session=False)
+        )
+        uses = (await self.session.execute(stmt)).scalar_one_or_none()
+        if uses is None:
+            return False
+        link.uses = uses
+        return True

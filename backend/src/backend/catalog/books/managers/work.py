@@ -1,10 +1,10 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.catalog.books.exceptions.book import WorkNotFoundError, DuplicateMergeError
-from src.backend.catalog.books.filters.book import WorkFilter
+from src.backend.catalog.books.schemas import PageRequest, PageResult
 from src.backend.catalog.books.models.book import Work
 from src.backend.catalog.books.repository.work import WorkRepository
-from src.backend.catalog.books.schemas.work import CreateWork, UpdateWork
+from src.backend.catalog.books.schemas.work import CreateWork, UpdateWork, GetWork, BookSort
 
 
 class WorkManager:
@@ -118,19 +118,31 @@ class WorkManager:
         """
         return await self.work_repo.get_works_by_title(title)
 
-    async def get_all_works(
+    async def get_works_page(
             self,
-            filters: WorkFilter | None = None,
-    ) -> list[Work]:
-        """Returns all works, optionally filtered and sorted.
+            page_request: PageRequest,
+            q: str | None = None,
+            genre: str | None = None,
+            sort: BookSort = BookSort.popular,
+    ) -> PageResult[GetWork]:
+        """Returns one page of catalog works, searched, filtered by genre slug and sorted.
 
         Args:
-            filters: Optional WorkFilter for searching (title/description) and sorting.
+            page_request: Page number and size.
+            q: Optional search text (title, author, ISBN, series).
+            genre: Optional genre slug.
+            sort: Ordering of the list.
 
         Returns:
-            List of Work instances.
+            PageResult of GetWork payloads.
         """
-        return await self.work_repo.get_all_works(filters)
+        works, total = await self.work_repo.get_works_page(page_request, q=q, genre=genre, sort=sort)
+        return PageResult(
+            items=[GetWork.model_validate(work) for work in works],
+            page=page_request.page,
+            size=page_request.size,
+            total_items=total,
+        )
 
     async def merge_works(
             self,
@@ -158,8 +170,49 @@ class WorkManager:
 
         source = await self.get_work_by_id(source_work_id)
         target = await self.get_work_by_id(target_work_id)
+        source_title = source.canonical_title
 
-        await self.work_repo.merge_works(source.id, target.id)
+        users_with_two_reviews = await self.work_repo.merge_works(source.id, target.id)
         await self.work_repo.delete_work(source)
         await self.session.commit()
-        return target
+        await self._notify_review_kept(users_with_two_reviews, source_title, target)
+        # Links, cover and ratings changed in bulk SQL: reload the kept work instead of the cached copy.
+        target_id = target.id
+        self.session.expire(target)
+        return await self.get_work_by_id(target_id)
+
+    async def _notify_review_kept(
+            self,
+            user_ids: list[int],
+            source_title: str,
+            target: Work,
+    ) -> None:
+        """Tells readers who had reviewed both merged works that only their later review was kept.
+
+        Args:
+            user_ids: Readers who lost their older review in the merge.
+            source_title: Title of the duplicate that was merged away.
+            target: Work that absorbed the duplicate.
+        """
+        if not user_ids:
+            return
+        target_id, target_title = target.id, target.canonical_title
+        # Imported here: the notification layer depends on clubs, which depend on the catalog.
+        from src.backend.identity.users.repository.user import UserRepository
+        from src.backend.notifications.managers.notification import NotificationManager
+        from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+
+        notification_manager = NotificationManager(self.session)
+        user_repo = UserRepository(self.session)
+        for user_id in user_ids:
+            user = await user_repo.get_user_by_id(user_id)
+            if user is None:
+                continue
+            await notification_manager.notify(
+                user,
+                category=NotificationCategory.general,
+                title=f'"{source_title}" was merged into "{target_title}"',
+                body="You had reviewed both books; your later review was kept.",
+                object_type=NotificationObjectType.work,
+                object_id=target_id,
+            )

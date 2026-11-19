@@ -96,7 +96,7 @@ class ProgressLogRouter:
             log: ProgressLog = Depends(get_progress_log_or_404),
     ):
         """Fetches a progress log by ID."""
-        return log
+        return await self.progress_log_manager.get_visible_progress_log(self.user, self.shelf, log)
 
     @router.get(
         "/user/{user_id}",

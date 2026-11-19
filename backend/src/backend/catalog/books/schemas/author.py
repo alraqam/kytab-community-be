@@ -29,5 +29,6 @@ class AddAuthorToWork(BaseModel):
     """Request payload for linking an author to a work."""
 
     work_id: int
-    author_id: int
+    # Taken from the URL; kept in the body for older clients and ignored.
+    author_id: int | None = None
     order: int | None = None

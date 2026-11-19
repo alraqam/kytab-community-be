@@ -4,6 +4,7 @@ from sqlalchemy import select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.library.shelf.models.shelf import ShelfItem, Shelf
+from src.backend.core.locks import LockNamespace, advisory_xact_lock
 
 
 @dataclass
@@ -180,3 +181,16 @@ class ShelfItemRepository:
         shelf_item = result.scalar_one_or_none()
         return shelf_item
 
+    async def lock_status_shelves(
+            self,
+            user_id: int,
+    ) -> None:
+        """Serializes changes to one user's status shelves until the request commits.
+
+        "A book sits on one status shelf" spans several shelf rows, so no unique constraint can
+        express it; a per-user advisory lock makes the check and the insert atomic.
+
+        Args:
+            user_id: Owner of the shelves.
+        """
+        await advisory_xact_lock(self.session, LockNamespace.status_shelves, user_id)

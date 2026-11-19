@@ -1,10 +1,20 @@
 from datetime import datetime
+from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.backend.catalog.books.schemas.author import GetAuthor
 from src.backend.catalog.books.schemas.genre import GetGenre
 from src.backend.catalog.books.schemas.series import GetSeries
+
+
+class BookSort(str, Enum):
+    """Orderings of the public book list."""
+
+    popular = "popular"
+    rating = "rating"
+    newest = "newest"
+    title = "title"
 
 
 class CreateWork(BaseModel):

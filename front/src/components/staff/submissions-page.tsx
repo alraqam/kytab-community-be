@@ -17,8 +17,11 @@ const STATUS: Record<LibrarianSubmissionStatus, { label: string; tone: "warning"
   rejected: { label: "Rad etilgan", tone: "neutral" },
 };
 
-/** Librarian queue: books readers asked to add. Approve = link to a catalog work (existing or new). */
-export function SubmissionsPage() {
+/**
+ * Librarian queue: books readers asked to add. Approve = link to a catalog work (existing or new).
+ * `readOnly` is the admin console's view (FR-ADM-01 oversight): same list, no decisions.
+ */
+export function SubmissionsPage({ readOnly = false }: { readOnly?: boolean } = {}) {
   const toast = useToast();
   const [tab, setTab] = useState<LibrarianSubmissionStatus>("pending");
   const [q, setQ] = useState("");
@@ -33,8 +36,12 @@ export function SubmissionsPage() {
   return (
     <>
       <StaffHeading
-        title="Takliflar navbati"
-        description="Kitobxonlar katalogda topmagan kitoblarni taklif qiladi. Tasdiqlashda taklifni mavjud asarga bog'lang yoki yangi asar yarating — dublikatlardan saqlaning."
+        title={readOnly ? "Kitob takliflari" : "Takliflar navbati"}
+        description={
+          readOnly
+            ? "Kitobxonlar taklif qilgan kitoblar va kutubxonachilarning qarorlari. Faqat ko'rish uchun: tasdiqlash va rad etish kutubxonachilar ishi."
+            : "Kitobxonlar katalogda topmagan kitoblarni taklif qiladi. Tasdiqlashda taklifni mavjud asarga bog'lang yoki yangi asar yarating — dublikatlardan saqlaning."
+        }
       />
       <Segmented
         className="mt-6"
@@ -107,23 +114,25 @@ export function SubmissionsPage() {
                         </p>
                       )}
                     </div>
-                    <div className="flex shrink-0 flex-wrap gap-2">
-                      {s.status === "pending" && (
-                        <>
-                          <Button size="sm" leftIcon={<Check className="size-4" />} onClick={() => setApproving(s)}>
-                            Tasdiqlash
+                    {!readOnly && (
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        {s.status === "pending" && (
+                          <>
+                            <Button size="sm" leftIcon={<Check className="size-4" />} onClick={() => setApproving(s)}>
+                              Tasdiqlash
+                            </Button>
+                            <Button size="sm" variant="secondary" leftIcon={<X className="size-4" />} onClick={() => setRejecting(s)}>
+                              Rad etish
+                            </Button>
+                          </>
+                        )}
+                        {s.status === "approved" && !s.resulting_work_id && (
+                          <Button size="sm" variant="soft" leftIcon={<Link2 className="size-4" />} onClick={() => setApproving(s)}>
+                            Asarga bog&apos;lash
                           </Button>
-                          <Button size="sm" variant="secondary" leftIcon={<X className="size-4" />} onClick={() => setRejecting(s)}>
-                            Rad etish
-                          </Button>
-                        </>
-                      )}
-                      {s.status === "approved" && !s.resulting_work_id && (
-                        <Button size="sm" variant="soft" leftIcon={<Link2 className="size-4" />} onClick={() => setApproving(s)}>
-                          Asarga bog&apos;lash
-                        </Button>
-                      )}
-                    </div>
+                        )}
+                      </div>
+                    )}
                   </Card>
                 </li>
               );
@@ -190,8 +199,9 @@ function ApproveModal({ submission: s, onClose, onDone }: { submission: GetLibra
         const authorId = author === "new" ? (await api.staff.librarian.authors.create({ name: s.author_name, bio: null, photo_url: null })).id : Number(author);
         await api.staff.librarian.authors.link(authorId, target.id);
       }
-      if (s.status === "pending") await api.staff.librarian.approve(s.id);
-      await api.staff.librarian.setWork(s.id, target!.id);
+      // Pending: one call approves and links (the reader is notified with a link to this book).
+      if (s.status === "pending") await api.staff.librarian.approve(s.id, target!.id);
+      else await api.staff.librarian.setWork(s.id, target!.id);
       toast.success("Taklif tasdiqlandi", `«${target!.canonical_title}» bilan bog'landi.`);
       onDone();
     } catch (e) {

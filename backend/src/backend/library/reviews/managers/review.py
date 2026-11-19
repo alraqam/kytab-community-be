@@ -77,8 +77,13 @@ class ReviewManager:
             IsNotReviewOwnerError: When the user did not create the review.
         """
         await is_review_owner(user, review)
+        # Same rule as creating: a review keeps at least a rating or some text.
+        if not request.rating and not request.text:
+            raise EmptyReviewError("Review should contain either rating or text")
+        changed = (review.rating, review.text, review.contains_spoiler) != (request.rating, request.text, request.contains_spoiler)
         await self.review_repo.update_review(review, request.rating, request.text, request.contains_spoiler)
-        await self.review_repo.update_is_edited(review, True)
+        if changed:
+            await self.review_repo.update_is_edited(review, True)
         await self.session.commit()
 
     async def delete_review(
@@ -214,6 +219,6 @@ class ReviewManager:
             Average rating across the work's reviews, or 0 if none have a rating.
         """
         result = await self.review_repo.get_work_reviews(work.id)
-        ratings = [r.rating for r in result]
-        return sum(ratings)/ len(ratings) if ratings else 0
+        ratings = [r.rating for r in result if r.rating is not None]  # text-only reviews have no rating
+        return sum(ratings) / len(ratings) if ratings else 0
 

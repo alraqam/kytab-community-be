@@ -4,7 +4,8 @@ from datetime import date
 from sqlalchemy import select, and_, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.backend.library.progress.models.progress import ProgressLog
+from src.backend.library.progress.models.progress import ProgressLog, ReadingPeriod
+from src.backend.library.shelf.models.shelf import ShelfItem
 
 
 @dataclass
@@ -165,3 +166,27 @@ class ProgressLogRepository:
         )
         result = await self.session.execute(stmt)
         return result.scalar() or 0
+
+    async def get_logs_in_shelves(
+            self,
+            user_id: int,
+            shelf_ids: list[int],
+    ) -> list[ProgressLog]:
+        """Returns the user's progress logs for books on the given shelves.
+
+        Args:
+            user_id: ID of the reader.
+            shelf_ids: IDs of the shelves (already filtered to what the viewer may see).
+
+        Returns:
+            List of ProgressLog instances.
+        """
+        if not shelf_ids:
+            return []
+        stmt = (
+            select(ProgressLog)
+            .join(ReadingPeriod, ProgressLog.period_id == ReadingPeriod.id)
+            .join(ShelfItem, ReadingPeriod.shelf_item_id == ShelfItem.id)
+            .where(ProgressLog.user_id == user_id, ShelfItem.shelf_id.in_(shelf_ids))
+        )
+        return list((await self.session.execute(stmt)).scalars().all())

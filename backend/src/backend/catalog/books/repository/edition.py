@@ -4,6 +4,8 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.catalog.books.filters.book import EditionFilter
+from src.backend.catalog.books.schemas import PageRequest
+from src.backend.core.pagination import paginate
 from src.backend.catalog.books.models.book import Edition
 
 
@@ -194,10 +196,10 @@ class EditionRepository:
         Returns:
             Edition instance if found, None otherwise.
         """
-        stmt = select(Edition).where(Edition.isbn == isbn)
+        # ISBNs are not unique across editions (data from different sources): take the oldest match.
+        stmt = select(Edition).where(Edition.isbn == isbn).order_by(Edition.id).limit(1)
         result = await self.session.execute(stmt)
-        edition = result.scalar_one_or_none()
-        return edition
+        return result.scalar_one_or_none()
 
     async def get_editions_by_work(
             self,
@@ -216,22 +218,22 @@ class EditionRepository:
         editions =  list(result.scalars().all())
         return editions
 
-    async def get_all_editions(
+    async def get_editions_page(
             self,
-            filters: EditionFilter | None = None,
-    ) -> list[Edition]:
-        """Returns all edition records, optionally filtered and sorted.
+            filters: EditionFilter | None,
+            page_request: PageRequest,
+    ) -> tuple[list[Edition], int]:
+        """Returns one page of editions, optionally filtered and sorted.
 
         Args:
             filters: Optional EditionFilter for filtering (work_id/language/title/isbn) and sorting.
+            page_request: Page number and size.
 
         Returns:
-            List of Edition instances.
+            Tuple of (editions on the page, total number of matching editions).
         """
         stmt = select(Edition)
         if filters:
             stmt = filters.filter(stmt)
             stmt = filters.sort(stmt)
-        result = await self.session.execute(stmt)
-        editions = list(result.scalars().all())
-        return editions
+        return await paginate(self.session, stmt, page_request)

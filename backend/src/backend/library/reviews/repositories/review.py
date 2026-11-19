@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from sqlalchemy import select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.identity.auth.models.auth import User
+
 from src.backend.library.reviews.filters.review import ReviewFilter
 from src.backend.library.reviews.models.review import Review, ReviewLike
 
@@ -60,14 +62,10 @@ class ReviewRepository:
             text: New text, or None to leave unchanged.
             contains_spoiler: New spoiler flag, or None to leave unchanged.
         """
-        updates = {
-            "rating": rating,
-            "text": text,
-            "contains_spoiler": contains_spoiler,
-        }
-        for field, value in updates.items():
-            if value is not None:
-                setattr(review, field, value)
+        # An edit replaces the review: None removes the rating or the text (FR-REV-02).
+        review.rating = rating
+        review.text = text
+        review.contains_spoiler = contains_spoiler
         await self.session.flush()
 
     async def update_is_edited(
@@ -81,7 +79,7 @@ class ReviewRepository:
             review: Review instance to update.
             status: New value for the edited flag.
         """
-        review.status = status
+        review.is_edited = status
         self.session.add(review)
         await self.session.flush()
 
@@ -111,7 +109,11 @@ class ReviewRepository:
         Returns:
             List of matching Review instances.
         """
-        stmt = select(Review).where(Review.work_id == work_id)
+        stmt = (
+            select(Review)
+            .join(User, User.id == Review.user_id)
+            .where(Review.work_id == work_id, User.is_deleted.is_(False))  # FR-ACC-07: hidden accounts
+        )
         if filters:
             stmt = filters.filter(stmt)
             stmt = filters.sort(stmt)

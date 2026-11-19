@@ -22,6 +22,7 @@ import type {
   Token,
   ClubCurrentBook,
 } from "./types";
+import { CATALOG_PAGE_MAX, type PageResult } from "./types";
 import { languageCodes } from "@/lib/clubs/labels";
 import { realLibraryApi } from "./library-real";
 import { realSocial } from "./social-real";
@@ -170,8 +171,10 @@ export const realApi: Api = {
   clubAdmin: realClubAdmin,
 
   works: {
-    list: () => request<GetWork[]>("/works/"),
-    search: (q) => request<GetWork[]>("/works/", { query: { q: q.trim() || undefined } }),
+    // The catalog list is paginated; pickers show the first (most popular) page.
+    list: () => request<PageResult<GetWork>>("/works/", { query: { size: CATALOG_PAGE_MAX } }).then((r) => r.items),
+    search: (q) =>
+      request<PageResult<GetWork>>("/works/", { query: { q: q.trim() || undefined, size: 50 } }).then((r) => r.items),
     get: (workId) => request<GetWork>(`/works/${workId}`),
     editions: (workId) => request<GetEdition[]>(`/works/${workId}/edition`),
   },

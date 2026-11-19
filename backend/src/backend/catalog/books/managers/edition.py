@@ -5,7 +5,8 @@ from src.backend.catalog.books.filters.book import EditionFilter
 from src.backend.catalog.books.models.book import Edition
 from src.backend.catalog.books.repository.edition import EditionRepository
 from src.backend.catalog.books.repository.work import WorkRepository
-from src.backend.catalog.books.schemas.edition import CreateEdition, UpdateEdition
+from src.backend.catalog.books.schemas import PageRequest, PageResult
+from src.backend.catalog.books.schemas.edition import CreateEdition, UpdateEdition, GetEdition
 
 
 class EditionManager:
@@ -161,16 +162,24 @@ class EditionManager:
         """
         return await self.edition_repo.get_edition_by_isbn(isbn)
 
-    async def get_all_editions(
+    async def get_editions_page(
             self,
-            filters: EditionFilter | None = None,
-    ) -> list[Edition]:
-        """Returns all editions, optionally filtered and sorted.
+            filters: EditionFilter | None,
+            page_request: PageRequest,
+    ) -> PageResult[GetEdition]:
+        """Returns one page of editions, optionally filtered and sorted.
 
         Args:
             filters: Optional EditionFilter for filtering (work_id/language/title/isbn) and sorting.
+            page_request: Page number and size.
 
         Returns:
-            List of Edition instances.
+            PageResult of GetEdition payloads.
         """
-        return await self.edition_repo.get_all_editions(filters)
+        editions, total = await self.edition_repo.get_editions_page(filters, page_request)
+        return PageResult(
+            items=[GetEdition.model_validate(edition) for edition in editions],
+            page=page_request.page,
+            size=page_request.size,
+            total_items=total,
+        )

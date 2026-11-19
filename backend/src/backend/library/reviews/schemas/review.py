@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from src.backend.library.reviews.exceptions.review import InvalidRatingError
 
@@ -59,12 +60,12 @@ class GetReview(BaseModel):
 class CreateReviewComment(BaseModel):
     """Request payload for creating a comment on a review."""
 
-    text: str = Field(max_length=1000)
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
 class UpdateReviewComment(BaseModel):
     """Request payload for updating a review comment."""
 
-    text: str = Field(max_length=1000)
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
 class GetReviewComment(BaseModel):
     """Response payload representing a comment on a review."""

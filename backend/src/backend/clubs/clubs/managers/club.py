@@ -359,6 +359,8 @@ class ClubManager:
             UserNotFoundError: When no user matches the given user ID.
             NotClubMemberError: When the current owner or the new owner has no membership in the club.
         """
+        # A concurrent transfer commits first; after the lock this request sees the new owner and stops.
+        await self.club_repo.lock(club)
         is_club_owner(club, user)
         new_owner = await self.user_repo.get_user_by_id(request.user_id)
         if not new_owner:

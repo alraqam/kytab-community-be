@@ -202,6 +202,7 @@ class GoodreadsImportManager:
         if row.user_id != user.id:
             raise IsNotImportRowOwnerError("Only the importing user can submit this row")
 
+        await self.import_row_repo.lock(row)
         if row.status != GoodreadsImportRowStatus.unmatched:
             raise ImportRowAlreadySubmittedError("Row has already been submitted to the catalog queue")
 
@@ -214,6 +215,9 @@ class GoodreadsImportManager:
                 isbn=row.isbn,
                 cover_url=None,
             ),
+            # One commit with mark_submitted: the row stays locked until it is marked, so a
+            # second click waits and then sees "already submitted".
+            commit=False,
         )
         await self.import_row_repo.mark_submitted(row, submission.id)
         await self.session.commit()

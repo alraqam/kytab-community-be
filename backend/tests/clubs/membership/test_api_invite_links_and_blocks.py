@@ -341,3 +341,20 @@ async def test_staff_with_club_access_sees_ban_list(client, db_session, club_set
     response = await client.get(club_url(club_setup.club.id, "/block/"), headers=factories.auth_headers(admin))
 
     assert response.status_code == 200
+
+
+async def test_failed_join_does_not_use_up_a_one_use_link(client, db_session, club_setup):
+    # The use is claimed before joining and rolled back when the join fails.
+    link = await make_link(db_session, club_setup.club, club_setup.owner, max_uses=1)
+    await make_block(db_session, club_setup.club, club_setup.outsider)
+    newcomer = await factories.make_user(db_session)
+    link_id, code = link.id, link.code
+
+    blocked = await client.post(f"{API}/invite-link/{code}/use", headers=factories.auth_headers(club_setup.outsider), json={})
+    uses_after_block = await db_session.scalar(
+        select(ClubInviteLink.uses).where(ClubInviteLink.id == link_id).execution_options(populate_existing=True))
+    joined = await client.post(f"{API}/invite-link/{code}/use", headers=factories.auth_headers(newcomer), json={})
+
+    assert blocked.status_code == 409  # MemberBlockedError
+    assert uses_after_block == 0
+    assert joined.status_code in (200, 201), joined.text

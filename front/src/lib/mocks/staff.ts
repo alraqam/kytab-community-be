@@ -294,7 +294,8 @@ function patchUser(id: number, patch: UserPatch) {
 
 /* ---------- permission helpers ---------- */
 
-type Need = "staff" | "admin" | "librarian";
+// "librarian-read": the submission queue, which admins may also read (FR-ADM-01).
+type Need = "staff" | "admin" | "librarian" | "librarian-read";
 
 function me(): MockAccount {
   const id = mockAccounts.currentId;
@@ -304,6 +305,7 @@ function me(): MockAccount {
 }
 
 function allowed(role: UserRole | undefined, need: Need) {
+  if (need === "librarian-read") return isLibrarian(role) || isAdmin(role);
   return need === "admin" ? isAdmin(role) : need === "staff" ? isStaff(role) : isLibrarian(role);
 }
 
@@ -469,14 +471,34 @@ function lastMonths(base: number[], dates: string[]): MonthlyCount[] {
 export const mockStaffApi: StaffApi = {
   librarian: {
     submissions: (filter = {}) =>
-      as("librarian", () => {
+      as("librarian-read", () => {
         const needle = filter.q?.trim().toLowerCase() ?? "";
         return libraryStore
           .get()
           .submissions.filter((s) => (!filter.status || s.status === filter.status) && (!needle || includes(s.title, needle) || includes(s.author_name, needle)))
           .sort((a, b) => b.created_at.localeCompare(a.created_at));
       }),
-    approve: (id) => as("librarian", (actor) => reviewSubmission(actor, id, "approved")),
+    approve: (id, workId) =>
+      as("librarian", (actor) => {
+        // Like the backend: link to the given work, or create the book from the submission.
+        const sub = libraryStore.get().submissions.find((s) => s.id === id);
+        if (!sub) throw notFound("Submission");
+        if (sub.status !== "pending") throw new ApiError(409, "Only submissions with pending status can be changed");
+        let target: GetWork;
+        if (workId) {
+          target = work(workId);
+        } else {
+          const stamp = new Date().toISOString();
+          target = { id: catalog.nextId(), canonical_title: sub.title, description: null, primary_language: sub.language, cover_url: sub.cover_url, authors: [], genres: [], series: [], created_at: stamp, updated_at: stamp };
+          catalog.mutate(() => catalog.works.push(target));
+        }
+        reviewSubmission(actor, id, "approved");
+        libraryStore.mutate((lib) => {
+          const s = lib.submissions.find((x) => x.id === id)!;
+          s.resulting_work_id = target.id;
+          s.resulting_work_title = target.canonical_title;
+        });
+      }),
     reject: (id) => as("librarian", (actor) => reviewSubmission(actor, id, "rejected")),
     setWork: (id, workId) =>
       as("librarian", () => {

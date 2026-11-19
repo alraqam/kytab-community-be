@@ -1,13 +1,18 @@
 from dataclasses import dataclass
 
-from sqlalchemy import select, update, delete, and_, func
+from sqlalchemy import select, update, delete, func, or_, false
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.backend.catalog.books.filters.book import WorkFilter
-from src.backend.catalog.books.models.book import Work, Edition, WorkAuthor, WorkGenre, WorkSeries
+from src.backend.catalog.books.models.book import Work, Edition, WorkAuthor, WorkGenre, WorkSeries, Author, Genre, Series
+from src.backend.catalog.books.schemas import PageRequest
+from src.backend.catalog.books.schemas.work import BookSort
+from src.backend.core.pagination import paginate
+from src.backend.catalog.librarian.models.librarian import LibrarianSubmission
 from src.backend.clubs.reading_session.models.reading_session import ReadingSession
-from src.backend.library.reviews.models.review import Review
-from src.backend.library.shelf.models.shelf import ShelfItem
+from src.backend.clubs.voting.models.voting import PollCandidate, PollNomination, PollVote
+from src.backend.library.progress.models.progress import ReadingPeriod
+from src.backend.library.reviews.models.review import Review, ReviewComment, ReviewLike
+from src.backend.library.shelf.models.shelf import Shelf, ShelfItem
 
 
 @dataclass
@@ -95,25 +100,99 @@ class WorkRepository:
         work = result.scalar_one_or_none()
         return work
 
-    async def get_all_works(
+    async def get_works_page(
             self,
-            filters: WorkFilter | None = None,
-    ) -> list[Work]:
-        """Returns all work records, optionally filtered and sorted.
+            page_request: PageRequest,
+            q: str | None = None,
+            genre: str | None = None,
+            sort: BookSort = BookSort.popular,
+    ) -> tuple[list[Work], int]:
+        """Returns one page of catalog works, searched, filtered by genre and sorted.
+
+        The search matches title, description, author name, edition ISBN or title, and series name
+        (FR-CAT-03), case-insensitively.
 
         Args:
-            filters: Optional WorkFilter for searching (title/description) and sorting.
+            page_request: Page number and size.
+            q: Optional search text.
+            genre: Optional genre slug.
+            sort: Ordering of the list.
 
         Returns:
-            List of Work instances.
+            Tuple of (works on the page, total number of matching works).
         """
         stmt = select(Work)
-        if filters:
-            stmt = filters.filter(stmt)
-            stmt = filters.sort(stmt)
-        result = await self.session.execute(stmt)
-        works = list(result.scalars().all())
-        return works
+        term = q.strip() if q else ""
+        if term:
+            stmt = stmt.where(self._search_condition(term))
+        if genre:
+            stmt = stmt.where(Work.id.in_(
+                select(WorkGenre.work_id).join(Genre, Genre.id == WorkGenre.genre_id).where(Genre.slug == genre)
+            ))
+        if sort == BookSort.title:
+            stmt = stmt.order_by(func.lower(Work.canonical_title))
+        elif sort == BookSort.newest:
+            stmt = stmt.order_by(Work.created_at.desc(), Work.id.desc())
+        elif sort == BookSort.rating:
+            stmt = stmt.order_by(Work.average_rating.desc().nulls_last(), Work.ratings_count.desc())
+        else:
+            if term:
+                # Best matches first when searching; popularity breaks ties.
+                stmt = stmt.order_by(
+                    self._relevance(term).desc(),
+                    # Same word score: the title closest to the whole query wins ("Kunlar" before "Kunlar va ...").
+                    func.similarity(func.kd_search_norm(term), func.kd_search_norm(Work.canonical_title)).desc(),
+                )
+            shelved = select(func.count(ShelfItem.id)).where(ShelfItem.work_id == Work.id).correlate(Work).scalar_subquery()
+            stmt = stmt.order_by(Work.ratings_count.desc(), shelved.desc())
+        return await paginate(self.session, stmt, page_request)
+
+    # Smallest pg_trgm word similarity that still counts as a match (catches one or two typos in a word).
+    FUZZY_THRESHOLD = 0.5
+    # Shorter queries match by substring only: fuzzy matching on 1-3 letters returns noise.
+    FUZZY_MIN_LENGTH = 4
+
+    @classmethod
+    def _search_condition(cls, q: str):
+        """Builds the catalog search condition (FR-CAT-03).
+
+        Text is compared through kd_search_norm (case, Cyrillic/Latin, accents and apostrophes
+        normalized): a substring match on title, description, author, edition title or series;
+        a typo-tolerant pg_trgm match on title, author and series; and ISBNs with or without hyphens.
+        """
+        norm = func.kd_search_norm
+        needle = norm(q)
+        pattern = func.concat("%", needle, "%")
+
+        def matches(column, fuzzy: bool = True):
+            condition = norm(column).like(pattern)
+            if fuzzy and len(q) >= cls.FUZZY_MIN_LENGTH:
+                condition = or_(condition, func.word_similarity(needle, norm(column)) >= cls.FUZZY_THRESHOLD)
+            return condition
+
+        digits = "".join(ch for ch in q if ch.isdigit() or ch in "xX")
+        isbn_match = func.replace(Edition.isbn, "-", "").ilike(f"%{digits}%") if len(digits) >= 4 else false()
+        return or_(
+            matches(Work.canonical_title),
+            matches(Work.description, fuzzy=False),
+            Work.id.in_(select(WorkAuthor.work_id).join(Author, Author.id == WorkAuthor.author_id).where(matches(Author.name))),
+            Work.id.in_(select(Edition.work_id).where(or_(matches(Edition.title, fuzzy=False), isbn_match))),
+            Work.id.in_(select(WorkSeries.work_id).join(Series, Series.id == WorkSeries.series_id).where(matches(Series.name))),
+        )
+
+    @staticmethod
+    def _relevance(q: str):
+        """How well a work matches the query: the best word similarity of its title or an author."""
+        norm = func.kd_search_norm
+        needle = norm(q)
+        best_author = (
+            select(func.max(func.word_similarity(needle, norm(Author.name))))
+            .join(WorkAuthor, WorkAuthor.author_id == Author.id)
+            .where(WorkAuthor.work_id == Work.id)
+            .correlate(Work)
+            .scalar_subquery()
+        )
+        return func.greatest(func.word_similarity(needle, norm(Work.canonical_title)), func.coalesce(best_author, 0))
 
     async def get_works_by_title(
             self,
@@ -136,65 +215,137 @@ class WorkRepository:
             self,
             source_id: int,
             target_id: int,
-    ) -> None:
+    ) -> list[int]:
         """Reassigns everything referencing the source work to the target work.
 
-        Drops rows that would collide with a unique constraint already
-        satisfied on the target (e.g. the same shelf already holding the
-        target work), then repoints the remaining rows.
+        Rows that would collide with a rule already satisfied on the target are folded into the
+        target's row instead of failing: reading progress moves with the shelf item that is kept,
+        a reader keeps one review (the one written later) and one status shelf, a poll keeps one
+        candidate (with all its votes), and the work keeps a single primary edition.
 
         Args:
             source_id: ID of the duplicate work being merged away.
             target_id: ID of the canonical work absorbing the source.
-        """
-        conflicting_shelf_ids = select(ShelfItem.shelf_id).where(ShelfItem.work_id == target_id)
-        await self.session.execute(
-            delete(ShelfItem).where(
-                and_(ShelfItem.work_id == source_id, ShelfItem.shelf_id.in_(conflicting_shelf_ids))
-            )
-        )
-        await self.session.execute(
-            update(ShelfItem).where(ShelfItem.work_id == source_id).values(work_id=target_id)
-        )
 
-        await self.session.execute(
-            update(Edition).where(Edition.work_id == source_id).values(work_id=target_id)
-        )
-        await self.session.execute(
-            update(Review).where(Review.work_id == source_id).values(work_id=target_id)
-        )
+        Returns:
+            IDs of the users who had reviewed both works and lost their older review.
+        """
+        await self._merge_shelf_items(source_id, target_id)
+        await self._merge_editions(source_id, target_id)
+        users_with_two_reviews = await self._merge_reviews(source_id, target_id)
+        await self._merge_poll_rows(source_id, target_id)
         await self.session.execute(
             update(ReadingSession).where(ReadingSession.work_id == source_id).values(work_id=target_id)
         )
-
-        conflicting_author_ids = select(WorkAuthor.author_id).where(WorkAuthor.work_id == target_id)
         await self.session.execute(
-            delete(WorkAuthor).where(
-                and_(WorkAuthor.work_id == source_id, WorkAuthor.author_id.in_(conflicting_author_ids))
-            )
+            update(LibrarianSubmission).where(LibrarianSubmission.resulting_work_id == source_id)
+            .values(resulting_work_id=target_id)
         )
-        await self.session.execute(
-            update(WorkAuthor).where(WorkAuthor.work_id == source_id).values(work_id=target_id)
-        )
-
-        conflicting_genre_ids = select(WorkGenre.genre_id).where(WorkGenre.work_id == target_id)
-        await self.session.execute(
-            delete(WorkGenre).where(
-                and_(WorkGenre.work_id == source_id, WorkGenre.genre_id.in_(conflicting_genre_ids))
-            )
-        )
-        await self.session.execute(
-            update(WorkGenre).where(WorkGenre.work_id == source_id).values(work_id=target_id)
-        )
-
-        conflicting_series_ids = select(WorkSeries.series_id).where(WorkSeries.work_id == target_id)
-        await self.session.execute(
-            delete(WorkSeries).where(
-                and_(WorkSeries.work_id == source_id, WorkSeries.series_id.in_(conflicting_series_ids))
-            )
-        )
-        await self.session.execute(
-            update(WorkSeries).where(WorkSeries.work_id == source_id).values(work_id=target_id)
-        )
-
+        for link, key in ((WorkAuthor, WorkAuthor.author_id), (WorkGenre, WorkGenre.genre_id),
+                          (WorkSeries, WorkSeries.series_id)):
+            on_target = select(key).where(link.work_id == target_id)
+            await self.session.execute(delete(link).where(link.work_id == source_id, key.in_(on_target)))
+            await self.session.execute(update(link).where(link.work_id == source_id).values(work_id=target_id))
         await self.session.flush()
+        return users_with_two_reviews
+
+    async def _fold_shelf_item(self, dropped_id: int, kept_id: int) -> None:
+        """Moves a shelf item's reading periods to another item, then deletes it."""
+        await self.session.execute(
+            update(ReadingPeriod).where(ReadingPeriod.shelf_item_id == dropped_id).values(shelf_item_id=kept_id)
+        )
+        await self.session.execute(delete(ShelfItem).where(ShelfItem.id == dropped_id))
+
+    async def _merge_shelf_items(self, source_id: int, target_id: int) -> None:
+        """Moves shelf items to the target; one item per shelf and one status shelf per reader survive."""
+        same_shelf = await self.session.execute(
+            select(ShelfItem.id, ShelfItem.shelf_id).where(
+                ShelfItem.work_id == source_id,
+                ShelfItem.shelf_id.in_(select(ShelfItem.shelf_id).where(ShelfItem.work_id == target_id)),
+            )
+        )
+        for dropped_id, shelf_id in same_shelf.all():
+            kept_id = await self.session.scalar(
+                select(ShelfItem.id).where(ShelfItem.shelf_id == shelf_id, ShelfItem.work_id == target_id)
+            )
+            await self._fold_shelf_item(dropped_id, kept_id)
+        await self.session.execute(update(ShelfItem).where(ShelfItem.work_id == source_id).values(work_id=target_id))
+
+        # A book sits on one status shelf at a time: keep the most recently updated one.
+        status_items = await self.session.execute(
+            select(ShelfItem.id, Shelf.user_id)
+            .join(Shelf, Shelf.id == ShelfItem.shelf_id)
+            .where(ShelfItem.work_id == target_id, Shelf.is_default.is_(True))
+            .order_by(Shelf.user_id, ShelfItem.updated_at.desc(), ShelfItem.id.desc())
+        )
+        kept_by_user: dict[int, int] = {}
+        for item_id, user_id in status_items.all():
+            if user_id not in kept_by_user:
+                kept_by_user[user_id] = item_id
+            else:
+                await self._fold_shelf_item(item_id, kept_by_user[user_id])
+
+    async def _merge_editions(self, source_id: int, target_id: int) -> None:
+        """Moves editions to the target, keeping the target's primary edition if it has one."""
+        target_has_primary = await self.session.scalar(
+            select(func.count()).select_from(Edition).where(Edition.work_id == target_id, Edition.is_primary.is_(True))
+        )
+        if target_has_primary:
+            await self.session.execute(update(Edition).where(Edition.work_id == source_id).values(is_primary=False))
+        await self.session.execute(update(Edition).where(Edition.work_id == source_id).values(work_id=target_id))
+
+    async def _merge_reviews(self, source_id: int, target_id: int) -> list[int]:
+        """Moves reviews to the target; a reader who reviewed both keeps the review written later.
+
+        Comments and likes of the dropped review move to the kept one (a like by the same user is kept once).
+        """
+        rows = await self.session.execute(
+            select(Review.id, Review.user_id)
+            .where(Review.work_id.in_([source_id, target_id]))
+            .where(Review.user_id.in_(select(Review.user_id).where(Review.work_id == source_id)))
+            .where(Review.user_id.in_(select(Review.user_id).where(Review.work_id == target_id)))
+            .order_by(Review.user_id, Review.created_at.desc(), Review.id.desc())
+        )
+        kept_by_user: dict[int, int] = {}
+        for review_id, user_id in rows.all():
+            if user_id not in kept_by_user:
+                kept_by_user[user_id] = review_id
+                continue
+            kept_id = kept_by_user[user_id]
+            await self.session.execute(
+                update(ReviewComment).where(ReviewComment.review_id == review_id).values(review_id=kept_id)
+            )
+            liked_kept = select(ReviewLike.user_id).where(ReviewLike.review_id == kept_id)
+            await self.session.execute(
+                delete(ReviewLike).where(ReviewLike.review_id == review_id, ReviewLike.user_id.in_(liked_kept))
+            )
+            await self.session.execute(update(ReviewLike).where(ReviewLike.review_id == review_id).values(review_id=kept_id))
+            await self.session.execute(delete(Review).where(Review.id == review_id))
+        await self.session.execute(update(Review).where(Review.work_id == source_id).values(work_id=target_id))
+        return list(kept_by_user)
+
+    async def _merge_poll_rows(self, source_id: int, target_id: int) -> None:
+        """Moves poll candidates and nominations; a poll that lists both books keeps one candidate with all votes."""
+        both = await self.session.execute(
+            select(PollCandidate.id, PollCandidate.poll_id).where(
+                PollCandidate.work_id == source_id,
+                PollCandidate.poll_id.in_(select(PollCandidate.poll_id).where(PollCandidate.work_id == target_id)),
+            )
+        )
+        for dropped_id, poll_id in both.all():
+            kept_id = await self.session.scalar(
+                select(PollCandidate.id).where(PollCandidate.poll_id == poll_id, PollCandidate.work_id == target_id)
+            )
+            # One vote per member per poll, so moving votes cannot collide.
+            await self.session.execute(update(PollVote).where(PollVote.candidate_id == dropped_id).values(candidate_id=kept_id))
+            await self.session.execute(
+                update(PollNomination).where(PollNomination.candidate_id == dropped_id).values(candidate_id=kept_id)
+            )
+            await self.session.execute(delete(PollCandidate).where(PollCandidate.id == dropped_id))
+        await self.session.execute(update(PollCandidate).where(PollCandidate.work_id == source_id).values(work_id=target_id))
+
+        nominated_target = select(PollNomination.poll_id).where(PollNomination.work_id == target_id)
+        await self.session.execute(
+            delete(PollNomination).where(PollNomination.work_id == source_id, PollNomination.poll_id.in_(nominated_target))
+        )
+        await self.session.execute(update(PollNomination).where(PollNomination.work_id == source_id).values(work_id=target_id))

@@ -28,7 +28,7 @@ class ShelfItem(Base, IntIdMixin, TimeActionMixin):
 
     shelf_id = Column(BigInteger, ForeignKey("shelves.id", ondelete="CASCADE"), nullable=False)
     work_id = Column(BigInteger, ForeignKey("works.id", ondelete="CASCADE"), nullable=False)
-    edition_id = Column(BigInteger, ForeignKey("editions.id", ondelete="CASCADE"), nullable=True)
+    edition_id = Column(BigInteger, ForeignKey("editions.id", ondelete="SET NULL"), nullable=True)
 
 
     __table_args__ = (

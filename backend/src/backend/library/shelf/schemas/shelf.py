@@ -2,7 +2,7 @@ from enum import Enum
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 class ShelfVisibility(str, Enum):
     """Enumeration of who may view a shelf."""
@@ -22,12 +22,30 @@ class ShelfDefault(str, Enum):
 class CreateShelf(BaseModel):
     """Request payload for creating a new custom shelf."""
 
-    name: str
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        """Trims the name; a blank name is rejected."""
+        value = value.strip()
+        if not value:
+            raise ValueError("Shelf name can not be empty")
+        return value
 
 class UpdateShelf(BaseModel):
     """Request payload for renaming a shelf."""
 
-    name: str
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        """Trims the name; a blank name is rejected."""
+        value = value.strip()
+        if not value:
+            raise ValueError("Shelf name can not be empty")
+        return value
 
 class UpdateShelfVisibility(BaseModel):
     """Request payload for changing a shelf's visibility setting."""

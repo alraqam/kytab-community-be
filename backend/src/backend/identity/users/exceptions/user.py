@@ -14,3 +14,7 @@ class InvalidUserRoleError(BadRequest):
 
 class UserDeletionError(BadRequest):
     """Raised when a error occurs while attempting to delete a user."""
+
+
+class SelfActionError(Forbidden):
+    """Raised when a staff member tries to change their own role, status, or delete their own account."""

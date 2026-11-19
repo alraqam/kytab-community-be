@@ -26,4 +26,5 @@ class AddGenreToWork(BaseModel):
     """Request payload for linking a genre to a work."""
 
     work_id: int
-    genre_id: int
+    # Taken from the URL; kept in the body for older clients and ignored.
+    genre_id: int | None = None

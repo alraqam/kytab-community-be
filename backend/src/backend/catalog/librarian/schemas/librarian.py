@@ -16,8 +16,13 @@ class CreateLibrarianSubmission(BaseModel):
     title: str = Field(max_length=512)
     language: str = Field(max_length=100)
     author_name: str = Field(max_length=512)
-    isbn: str | None = Field(max_length=20)
+    isbn: str | None = Field(default=None, max_length=20)
     cover_url: str | None = None
+
+class ApproveLibrarianSubmission(BaseModel):
+    """Optional approve payload: the catalog work to link to; without it a work is created from the submission."""
+
+    resulting_work_id: int | None = None
 
 class SetLibrarianSubmissionWork(BaseModel):
     """Request payload for linking an approved submission to its resulting catalog Work."""

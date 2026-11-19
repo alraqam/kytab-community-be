@@ -239,6 +239,26 @@ class NotificationManager:
         result = await self.notification_repo.get_user_notifications(user.id, filters)
         return await to_notification_views(self.session, user, list(result))
 
+    async def get_user_notification(
+            self,
+            user: User,
+            notification: Notification,
+    ) -> GetNotification:
+        """Returns one of the user's notifications, with the same spoiler-safe view as the list.
+
+        Args:
+            user: User asking; must own the notification.
+            notification: Notification instance.
+
+        Returns:
+            GetNotification view of the notification.
+
+        Raises:
+            IsNotNotificationOwnerError: When the user does not own the notification.
+        """
+        await is_notification_owner(user, notification)
+        return (await to_notification_views(self.session, user, [notification]))[0]
+
     async def get_unread_count(
             self,
             user: User,

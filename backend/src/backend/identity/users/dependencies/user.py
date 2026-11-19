@@ -5,7 +5,7 @@ from src.backend.core.dependencies import get_db
 from src.backend.identity.auth.dependencies.auth import get_current_user
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.auth.schemas.auth import UserRoleEnum, STAFF_ROLES
-from src.backend.identity.users.exceptions.user import PermissionDeniedError
+from src.backend.identity.users.exceptions.user import PermissionDeniedError, SelfActionError
 from src.backend.identity.users.managers.user import UserManager
 
 
@@ -67,6 +67,24 @@ def ensure_can_moderate_user(
     """
     if actor.role != UserRoleEnum.admin and target.role in STAFF_ROLES:
         raise PermissionDeniedError("Platform moderators cannot act on staff accounts")
+
+def ensure_not_self(
+        actor: User,
+        target: User,
+) -> None:
+    """Stops admins from demoting, suspending, or deleting their own account.
+
+    That keeps at least one admin on the platform: an admin can only be removed by another admin.
+
+    Args:
+        actor: Staff member performing the action.
+        target: User the action applies to.
+
+    Raises:
+        SelfActionError: When the actor targets their own account.
+    """
+    if actor.id == target.id:
+        raise SelfActionError("You cannot change or delete your own account from the admin console")
 
 async def get_user_manager(
         session: AsyncSession = Depends(get_db)

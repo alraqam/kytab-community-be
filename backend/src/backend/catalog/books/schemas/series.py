@@ -23,5 +23,6 @@ class AddWorkToSeries(BaseModel):
     """Request payload for linking a work to a series."""
 
     work_id: int
-    series_id: int
+    # Taken from the URL; kept in the body for older clients and ignored.
+    series_id: int | None = None
     sequence_number: int | None = None

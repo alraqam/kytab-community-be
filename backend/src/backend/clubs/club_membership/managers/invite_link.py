@@ -242,6 +242,10 @@ class ClubInviteLinkManager:
         if club.is_archived:
             raise InviteLinkNotFoundError("Invite link not found")
 
+        # Claimed first, in the same transaction as the join: if joining fails the use is rolled back.
+        if not await self.link_repo.claim_use(link):
+            raise InviteLinkUnavailableError("Invite link is no longer valid")
+
         if club.club_type == ClubTypes.private:
             await self.join_request_manager.send_join_request(
                 user,
@@ -252,6 +256,5 @@ class ClubInviteLinkManager:
             await self.membership_manager.join_club(user, club)
             result = InviteLinkResult.member
 
-        await self.link_repo.increment_uses(link)
         await self.session.commit()
         return GetInviteLinkResult(result=result)

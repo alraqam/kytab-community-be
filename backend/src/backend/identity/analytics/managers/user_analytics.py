@@ -15,6 +15,7 @@ from src.backend.identity.profile.managers.profile import ProfileManager
 from src.backend.identity.users.repository.user import UserRepository
 from src.backend.library.progress.managers.reading_period import ReadingPeriodManager
 from src.backend.library.progress.repositories.progress_logs import ProgressLogRepository
+from src.backend.library.progress.repositories.reading_period import ReadingPeriodRepository
 from src.backend.library.reading_goals.repository.reading_goal import ReadingGoalRepository
 from src.backend.library.reviews.repositories.review import ReviewRepository
 from src.backend.library.shelf.managers.shelf import ShelfManager
@@ -36,6 +37,7 @@ class UserAnalyticsManager:
         self.shelf_item_repo = ShelfItemRepository(session)
         self.reading_period_manager = ReadingPeriodManager(session)
         self.progress_log_repo = ProgressLogRepository(session)
+        self.reading_period_repo = ReadingPeriodRepository(session)
         self.review_repo = ReviewRepository(session)
         self.goal_repo = ReadingGoalRepository(session)
         self.follow_manager = FollowManager(session)
@@ -64,10 +66,15 @@ class UserAnalyticsManager:
             NotUserFollowerError: When user's profile is followers-only and current_user does not
                 follow them.
         """
-        if user.id != current_user.id:
+        is_owner = user.id == current_user.id
+        if not is_owner:
             await self.profile_manager.get_profile(current_user, user)
 
         shelves = await self.shelf_manager.get_my_shelves(user)
+        if not is_owner:
+            # Visitors only get numbers from shelves they are allowed to see (FR-PRO-03).
+            visible_ids = await self.shelf_manager.visible_shelf_ids(user, current_user)
+            shelves = [shelf for shelf in shelves if shelf.id in visible_ids]
         shelves_by_name = {shelf.name: shelf for shelf in shelves}
 
         shelf_items_by_default = {}
@@ -83,7 +90,10 @@ class UserAnalyticsManager:
             genres = await self.genre_repo.get_genres_for_work(item.work_id)
             genre_counter.update(genre.name for genre in genres)
 
-        periods = await self.reading_period_manager.get_my_reading_periods(user)
+        if is_owner:
+            periods = await self.reading_period_manager.get_my_reading_periods(user)
+        else:
+            periods = await self.reading_period_repo.get_periods_in_shelves(list(visible_ids))
         finished_periods = [period for period in periods if period.finished_at is not None]
 
         durations = [
@@ -100,7 +110,10 @@ class UserAnalyticsManager:
 
         books_by_month = Counter(period.finished_at.strftime("%Y-%m") for period in finished_periods)
 
-        logs = await self.progress_log_repo.get_user_progress_logs(user.id)
+        if is_owner:
+            logs = await self.progress_log_repo.get_user_progress_logs(user.id)
+        else:
+            logs = await self.progress_log_repo.get_logs_in_shelves(user.id, list(visible_ids))
         pages_by_month = defaultdict(int)
         for log in logs:
             pages_by_month[log.log_date.strftime("%Y-%m")] += log.pages_read

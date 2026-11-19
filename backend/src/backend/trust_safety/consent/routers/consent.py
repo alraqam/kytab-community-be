@@ -61,5 +61,5 @@ class ConsentRouter:
             consent_id: int
     ):
         """Fetches a single consent record by ID."""
-        result = await self.manager.get_consent_by_id(consent_id)
+        result = await self.manager.get_user_consent(self.user, consent_id)
         return result

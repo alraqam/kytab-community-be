@@ -69,6 +69,28 @@ class ConsentManager:
         consents = await self.consent_repo.get_user_consents(user.id)
         return consents
 
+    async def get_user_consent(
+            self,
+            user: User,
+            consent_id: int,
+    ) -> ConsentRecords:
+        """Returns one of the user's own consent records; others' records look like they do not exist.
+
+        Args:
+            user: User asking.
+            consent_id: ID of the consent record.
+
+        Returns:
+            The ConsentRecords instance.
+
+        Raises:
+            ConsentNotFoundError: When it does not exist or belongs to someone else.
+        """
+        consent = await self.get_consent_by_id(consent_id)
+        if consent.user_id != user.id:
+            raise ConsentNotFoundError("Consent not found")
+        return consent
+
     async def get_consent_by_id(
             self,
             consent_id: int

@@ -1,19 +1,25 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from typing import Annotated
+
+from pydantic import BaseModel, StringConstraints
+
+# Trimmed and non-empty: a blank title or body would publish an empty banner.
+AnnouncementTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
+AnnouncementBody = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class CreateAnnouncement(BaseModel):
     """Request payload for creating a new announcement."""
 
-    title: str = Field(max_length=255)
-    body: str
+    title: AnnouncementTitle
+    body: AnnouncementBody
 
 class UpdateAnnouncement(BaseModel):
     """Request payload for updating an announcement's title and/or body."""
 
-    title: str | None = Field(default=None, max_length=255)
-    body: str | None = None
+    title: AnnouncementTitle | None = None
+    body: AnnouncementBody | None = None
 
 class GetAnnouncement(BaseModel):
     """Response payload representing an announcement."""

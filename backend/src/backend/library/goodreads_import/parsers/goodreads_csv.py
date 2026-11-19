@@ -57,7 +57,9 @@ def _parse_rating(raw: str | None) -> float | None:
         value = float(raw.strip())
     except ValueError:
         return None
-    return value if value > 0 else None
+    if not 0.5 <= value <= 5.0 or round(value * 2) != value * 2:
+        return None
+    return value
 
 
 def _resolve_status(exclusive_shelf: str, bookshelves: str) -> str:

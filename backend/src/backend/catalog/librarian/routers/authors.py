@@ -73,9 +73,10 @@ class LibrarianAuthorRouter:
     async def add_author_to_work(
             self,
             request: AddAuthorToWork,
+            author: Author = Depends(get_author_or_404),
     ):
-        """Links an author to a work."""
-        await self.manager.add_author_to_work(request)
+        """Links the author in the URL to a work."""
+        await self.manager.add_author_to_work(request.model_copy(update={"author_id": author.id}))
 
     @router.put(
         "/{author_id}/work/{work_id}/remove",

@@ -141,5 +141,6 @@ class ShelfRouter:
             self,
             shelf: Shelf = Depends(get_shelf_or_404),
     ):
+        await self.shelf_manager.ensure_can_view_shelf(shelf, self.user)
         """Fetches a single shelf by ID."""
         return shelf

@@ -90,11 +90,11 @@ class NotificationRouter:
         summary="getting notification by id",
         response_model=GetNotification,
         status_code=status.HTTP_200_OK,
-        responses=error_responses(401),
+        responses=error_responses(401, 403, 404),
     )
     async def get_notification_by_id(
             self,
             notification: Notification = Depends(get_notification_or_404)
     ):
-        """Fetches a single notification by ID."""
-        return notification
+        """Fetches one of the current user's notifications by ID."""
+        return await self.manager.get_user_notification(self.user, notification)

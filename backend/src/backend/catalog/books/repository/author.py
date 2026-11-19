@@ -124,7 +124,8 @@ class AuthorRepository:
         Returns:
             Author instance if found, None otherwise.
         """
-        stmt = select(Author).where(Author.name == name)
+        # Names are not unique (namesakes are separate authors): take the oldest match.
+        stmt = select(Author).where(Author.name == name).order_by(Author.id).limit(1)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 

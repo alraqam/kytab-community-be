@@ -235,3 +235,24 @@ class ReadingPeriodRepository:
         )
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
+
+    async def get_periods_in_shelves(
+            self,
+            shelf_ids: list[int],
+    ) -> list[ReadingPeriod]:
+        """Returns the reading periods of books on the given shelves.
+
+        Args:
+            shelf_ids: IDs of the shelves (already filtered to what the viewer may see).
+
+        Returns:
+            List of ReadingPeriod instances.
+        """
+        if not shelf_ids:
+            return []
+        stmt = (
+            select(ReadingPeriod)
+            .join(ShelfItem, ReadingPeriod.shelf_item_id == ShelfItem.id)
+            .where(ShelfItem.shelf_id.in_(shelf_ids))
+        )
+        return list((await self.session.execute(stmt)).scalars().all())

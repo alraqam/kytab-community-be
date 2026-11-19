@@ -140,6 +140,12 @@ export function NotificationItem({ n, onRead }: Props) {
         So&apos;rovlarni ko&apos;rish
       </ButtonLink>
     );
+  } else if (n.object_type === "work" && n.object_id != null) {
+    actions = (
+      <ButtonLink href={paths.book(n.object_id)} size="sm" variant="soft" onClick={read}>
+        Kitobni ko&apos;rish
+      </ButtonLink>
+    );
   } else if (n.category === "join_approval" && clubId != null) {
     actions = (
       <ButtonLink href={paths.club(clubId)} size="sm" variant="soft" onClick={read}>

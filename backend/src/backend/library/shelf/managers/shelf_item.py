@@ -64,6 +64,7 @@ class ShelfItemManager:
             raise InvalidWorkEditionError("Invalid work edition")
 
         if shelf.is_default:
+            await self.shelf_item_repo.lock_status_shelves(user.id)
             exists = await self.shelf_item_repo.exists_in_default_shelf(user.id, request.work_id)
             if exists:
                 raise WorkAlreadyInShelfError("Work is already added to shelf")
@@ -224,7 +225,10 @@ class ShelfItemManager:
             PrivateShelfError: When the shelf's visibility does not permit the current
                 user to view it.
         """
-        await self.shelf_manager.ensure_shelf_access(shelf, current_user, user)
+        # The shelf must belong to the user in the URL; otherwise any user_id could unlock it.
+        if shelf.user_id != user.id:
+            raise ShelfNotFoundError("Shelf not found")
+        await self.shelf_manager.ensure_can_view_shelf(shelf, current_user)
         items = await self.shelf_item_repo.get_shelf_items(shelf.id)
         return items
 
@@ -249,6 +253,25 @@ class ShelfItemManager:
             raise IsNotShelfOwnerError("Is not shelf owner")
         items = await self.shelf_item_repo.get_shelf_items(shelf.id)
         return items
+
+    async def get_visible_shelf_item(
+            self,
+            viewer: User,
+            shelf: Shelf,
+            shelf_item: ShelfItem,
+    ) -> ShelfItem:
+        """Returns a shelf item if the viewer may see its shelf.
+
+        Args:
+            viewer: User reading it.
+            shelf: Shelf from the URL (the item is already checked to be on it).
+            shelf_item: Shelf item.
+
+        Returns:
+            The ShelfItem.
+        """
+        await self.shelf_manager.ensure_can_view_shelf(shelf, viewer)
+        return shelf_item
 
     async def get_shelf_item_by_id(
             self,

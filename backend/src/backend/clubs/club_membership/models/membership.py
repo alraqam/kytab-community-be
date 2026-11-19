@@ -1,4 +1,4 @@
-from sqlalchemy import Column, BigInteger, ForeignKey, UniqueConstraint, String, DateTime, Integer, select
+from sqlalchemy import Column, BigInteger, ForeignKey, UniqueConstraint, String, DateTime, Integer, select, Index, text
 from sqlalchemy.orm import column_property
 
 from src.backend.clubs.clubs.models.club import Club
@@ -54,6 +54,11 @@ class ClubJoinRequest(Base, IntIdMixin, TimeActionMixin):
     status = Column(String(20), nullable=False, default="pending")
     expires_at = Column(DateTime, nullable=False)
     answer = Column(String(1000), nullable=True)
+
+    __table_args__ = (
+        # One pending request per user and club, even when several are sent at once.
+        Index("uq_join_request_pending", "club_id", "user_id", unique=True, postgresql_where=text("status = 'pending'")),
+    )
 
 
 class ClubInviteLink(Base, IntIdMixin, TimeActionMixin):

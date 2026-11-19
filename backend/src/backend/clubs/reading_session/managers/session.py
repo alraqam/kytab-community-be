@@ -8,6 +8,7 @@ from src.backend.clubs.club_membership.permissions.membership import can_view_cl
 from src.backend.catalog.books.managers.work import WorkManager
 from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator
 from src.backend.clubs.clubs.models.club import Club
+from src.backend.clubs.clubs.repository.club import ClubRepository
 from src.backend.clubs.reading_session.exceptions.reading_session import DateInPastError, MaxActiveSessionsError, ActiveSessionError, \
     ReadingSessionNotFound
 from src.backend.clubs.reading_session.models.reading_session import ReadingSession
@@ -28,6 +29,7 @@ class ReadingSessionManager:
     ):
         self.session = session
         self.session_repo = ReadingSessionRepository(session)
+        self.club_repo = ClubRepository(session)
         self.work_manager = WorkManager(session)
 
     async def create_session(
@@ -59,6 +61,8 @@ class ReadingSessionManager:
         if request.deadline <= datetime.now(timezone.utc):
             raise DateInPastError("Chosen date is in past")
 
+        # Session creation in one club takes turns, so the count sees a concurrent create.
+        await self.club_repo.lock(club)
         exists = await self.session_repo.get_club_active_sessions(club.id)
         if len(exists) >= MAX_ACTIVE_SESSIONS:
             raise MaxActiveSessionsError("Club already has an active session")

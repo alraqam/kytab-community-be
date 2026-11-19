@@ -17,6 +17,9 @@ export interface PageRequest {
 }
 
 /** PageResult[T] */
+/** Largest page the backend returns (MAX_PAGE_SIZE). */
+export const CATALOG_PAGE_MAX = 200;
+
 export interface PageResult<T> {
   items: T[];
   page: number;

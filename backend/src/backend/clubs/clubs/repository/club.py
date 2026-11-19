@@ -10,6 +10,7 @@ from src.backend.catalog.books.schemas import PageRequest
 from src.backend.core.pagination import paginate
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.auth.schemas.auth import UserRoleEnum
+from src.backend.core.locks import lock_row
 
 
 
@@ -301,3 +302,15 @@ class ClubRepository:
         )
         result = await self.session.execute(stmt)
         return [(row[0], row[1], row[2]) for row in result.all()]
+
+    async def lock(
+            self,
+            club: Club,
+    ) -> None:
+        """Locks the club row until the request commits and reloads it, so a concurrent request
+        deciding on the same club waits and then sees the outcome.
+
+        Args:
+            club: Club instance to lock.
+        """
+        await lock_row(self.session, club)

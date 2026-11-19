@@ -51,14 +51,18 @@ interface CatalogEntityApi<T, C, U> {
 
 /**
  * Phase 9: staff tools. Exposed as `api.staff`. Permissions follow the backend:
- * librarian = librarian role only; complaints, users (lookup + suspend), clubs,
+ * librarian = librarian role only (admins may read the submission queue); complaints, users (lookup + suspend), clubs,
  * analytics and announcements = admin or platform moderator; roles, deleting
  * users, managers, feature flags and the audit log = admin only.
  */
 export interface StaffApi {
   librarian: {
     submissions(filter?: LibrarianSubmissionFilter): Promise<GetLibrarianSubmission[]>;
-    approve(submissionId: number): Promise<void>;
+    /**
+     * Approves a pending submission. With `workId` it is linked to that catalog work; without it
+     * the backend creates the book from the submission. The reader gets a notification linking to it.
+     */
+    approve(submissionId: number, workId?: number): Promise<void>;
     reject(submissionId: number): Promise<void>;
     /** Links an approved submission to the catalog work made from it. */
     setWork(submissionId: number, workId: number): Promise<void>;

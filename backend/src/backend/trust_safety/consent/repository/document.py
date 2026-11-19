@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.trust_safety.consent.filters.consent import LegalDocumentFilter
@@ -93,3 +93,21 @@ class LegalDocumentRepository:
         document = result.scalar_one_or_none()
         return document
 
+    async def retire_current_versions(
+            self,
+            document_type: str,
+            except_document_id: int | None = None,
+    ) -> None:
+        """Marks every current document of a type as not current (except one).
+
+        Args:
+            document_type: Document type (e.g. "terms_of_service").
+            except_document_id: Document to leave as it is, or None.
+        """
+        stmt = update(LegalDocument).where(
+            LegalDocument.document_type == document_type, LegalDocument.is_current.is_(True)
+        )
+        if except_document_id is not None:
+            stmt = stmt.where(LegalDocument.id != except_document_id)
+        await self.session.execute(stmt.values(is_current=False))
+        await self.session.flush()

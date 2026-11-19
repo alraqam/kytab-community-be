@@ -12,6 +12,7 @@ from src.backend.clubs.club_membership.schemas.membership import MemberRole, Man
 from src.backend.clubs.club_membership.permissions.membership import is_owner_or_moderator, is_club_owner, can_view_club, \
     can_preview_club, ensure_not_archived
 from src.backend.clubs.clubs.managers.club import ClubManager
+from src.backend.clubs.clubs.repository.club import ClubRepository
 from src.backend.core.storage import StorageService
 from src.backend.clubs.clubs.models.club import Club
 from src.backend.identity.auth.models.auth import User
@@ -36,6 +37,7 @@ class ClubMembershipManager:
         self.club_manager = ClubManager(session, StorageService())
         self.user_manager = UserManager(session)
         self.membership_repo = ClubMembershipRepository(session)
+        self.club_repo = ClubRepository(session)
         self.club_blocked_manager = ClubBlockedManager(session)
         self.notification_manager = NotificationManager(session)
 
@@ -73,6 +75,8 @@ class ClubMembershipManager:
         Raises:
             ClubMemberCapReachedError: When the club is already at its member cap.
         """
+        # Joins to one club take turns, so the count below already includes a concurrent join.
+        await self.club_repo.lock(club)
         member_count = await self.membership_repo.count_memberships(club.id)
         if member_count >= club.member_cap:
             raise ClubMemberCapReachedError("This club has reached its member limit")

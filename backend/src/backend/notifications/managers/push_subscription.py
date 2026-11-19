@@ -23,6 +23,9 @@ class PushSubscriptionManager:
     ) -> PushSubscription:
         """Registers a push subscription for the user, updating it in place if the endpoint is already known.
 
+        A known endpoint moves to the user subscribing now: on a shared browser the previous
+        account's notifications must stop arriving there.
+
         Args:
             user: User the subscription belongs to.
             request: CreatePushSubscription payload with the endpoint and encryption keys.
@@ -32,7 +35,7 @@ class PushSubscriptionManager:
         """
         existing = await self.push_subscription_repo.get_by_endpoint(request.endpoint)
         if existing:
-            await self.push_subscription_repo.update_subscription(existing, request.p256dh, request.auth)
+            await self.push_subscription_repo.update_subscription(existing, request.p256dh, request.auth, user_id=user.id)
             result = existing
         else:
             result = await self.push_subscription_repo.create_subscription(

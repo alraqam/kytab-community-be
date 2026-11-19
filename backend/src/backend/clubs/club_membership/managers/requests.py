@@ -18,6 +18,7 @@ from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.clubs.clubs.repository.club import ClubRepository
 
 
 # A user may send at most this many join requests to one club per 24 hours (withdrawn and
@@ -42,6 +43,7 @@ class ClubJoinRequestManager:
         self.membership_manager = ClubMembershipManager(session)
         self.club_blocked_manager = ClubBlockedManager(session)
         self.request_repo = ClubJoinRequestRepository(session)
+        self.club_repo = ClubRepository(session)
         self.notification_manager = NotificationManager(session)
 
     async def send_join_request(
@@ -77,6 +79,8 @@ class ClubJoinRequestManager:
             await self.membership_manager.join_public_club(user, club)
             return None
 
+        # Requests to one club take turns: the pending check and the daily limit see concurrent sends.
+        await self.club_repo.lock(club)
         if await self.request_repo.get_user_pending_request(club.id, user.id):
             raise DuplicateJoinRequestError("You already have a pending request; withdraw it to send a new one")
         since = datetime.now(timezone.utc) - timedelta(days=1)

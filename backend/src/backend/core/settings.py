@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     BACKEND_URL: str
 
     GOOGLE_BOOKS_API_KEY: str
+    # Contact address Open Library asks API clients to send in the User-Agent; optional.
+    OPEN_LIBRARY_CONTACT_EMAIL: str | None = None
 
     RABBITMQ_URL: str
 

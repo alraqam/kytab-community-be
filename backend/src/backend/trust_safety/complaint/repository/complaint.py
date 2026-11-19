@@ -10,6 +10,7 @@ from src.backend.core.pagination import paginate
 from src.backend.trust_safety.complaint.filters.complaint import ComplaintFilter
 from src.backend.trust_safety.complaint.models.complaint import Complaint
 from src.backend.trust_safety.complaint.schemas.complaint import ComplaintObjectType
+from src.backend.core.locks import lock_row
 
 
 @dataclass
@@ -184,3 +185,14 @@ class ComplaintRepository:
         complaint = result.scalar_one_or_none()
         return complaint
 
+    async def lock(
+            self,
+            complaint: Complaint,
+    ) -> None:
+        """Locks the complaint row until the request commits and reloads it, so a concurrent request
+        deciding on the same complaint waits and then sees the outcome.
+
+        Args:
+            complaint: Complaint instance to lock.
+        """
+        await lock_row(self.session, complaint)

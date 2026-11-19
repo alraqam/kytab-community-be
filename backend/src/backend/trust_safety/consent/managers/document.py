@@ -38,6 +38,8 @@ class LegalDocumentManager:
             PermissionDeniedError: When the user is not an admin.
         """
         await is_admin(user)
+        if request.is_current:
+            await self.document_repo.retire_current_versions(request.document_type)
         result = await self.document_repo.create_document(
             document_type=request.document_type,
             document_version=request.document_version,
@@ -62,6 +64,7 @@ class LegalDocumentManager:
             PermissionDeniedError: When the user is not an admin.
         """
         await is_admin(user)
+        await self.document_repo.retire_current_versions(document.document_type, except_document_id=document.id)
         await self.document_repo.update_is_current(
             document=document,
             status=True

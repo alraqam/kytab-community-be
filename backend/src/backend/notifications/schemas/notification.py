@@ -35,6 +35,7 @@ class NotificationObjectType(str, Enum):
     milestone = "milestone"
     discussion_prompt = "discussion_prompt"
     complaint = "complaint"
+    work = "work"
 
 class DigestFrequency(str, Enum):
     """How often a digest of notifications should be sent for a preference."""

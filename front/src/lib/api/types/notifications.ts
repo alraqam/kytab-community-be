@@ -25,7 +25,9 @@ export type NotificationObjectType =
   | "event"
   | "milestone"
   | "discussion_prompt"
-  | "complaint";
+  | "complaint"
+  /** A catalog book (an approved submission, a merge). */
+  | "work";
 
 export type DigestFrequency = "none" | "daily" | "weekly";
 
