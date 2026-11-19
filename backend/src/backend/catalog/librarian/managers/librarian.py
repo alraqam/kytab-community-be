@@ -15,6 +15,7 @@ from src.backend.catalog.librarian.models.librarian import LibrarianSubmission
 from src.backend.catalog.librarian.repository.librarian import LibrarianSubmissionRepository
 from src.backend.catalog.librarian.schemas.librarian import CreateLibrarianSubmission, LibrarianSubmissionStatus, \
     SetLibrarianSubmissionWork, ApproveLibrarianSubmission
+from src.backend.notifications.messages import NotificationKind
 
 
 class LibrarianSubmissionManager:
@@ -108,7 +109,8 @@ class LibrarianSubmissionManager:
         await self.session.commit()
         await self._notify_submitter(
             submission,
-            title=f'"{work_title}" was added to the catalog',
+            kind=NotificationKind.submission_approved,
+            params={"book": work_title},
             object_type=NotificationObjectType.work,
             object_id=work_id,
         )
@@ -137,7 +139,7 @@ class LibrarianSubmissionManager:
             reviewed_by_id=user.id
         )
         await self.session.commit()
-        await self._notify_submitter(submission, title=f'"{submission.title}" was not added to the catalog')
+        await self._notify_submitter(submission, kind=NotificationKind.submission_rejected, params={"book": submission.title})
 
     async def set_work_id(
             self,
@@ -202,7 +204,8 @@ class LibrarianSubmissionManager:
     async def _notify_submitter(
             self,
             submission: LibrarianSubmission,
-            title: str,
+            kind: NotificationKind,
+            params: dict,
             object_type: str | None = None,
             object_id: int | None = None,
     ) -> None:
@@ -210,7 +213,8 @@ class LibrarianSubmissionManager:
 
         Args:
             submission: Reviewed submission.
-            title: Notification title.
+            kind: Message kind.
+            params: Message parameters.
             object_type: Optional referenced object type (the added book).
             object_id: Optional referenced object ID.
         """
@@ -221,7 +225,8 @@ class LibrarianSubmissionManager:
             await self.notification_manager.notify(
                 submitter,
                 category=NotificationCategory.general,
-                title=title,
+                kind=kind,
+                params=params,
                 object_type=object_type,
                 object_id=object_id,
             )

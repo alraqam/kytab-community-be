@@ -19,6 +19,7 @@ from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
 from src.backend.clubs.clubs.repository.club import ClubRepository
+from src.backend.notifications.messages import NotificationKind
 
 
 # A user may send at most this many join requests to one club per 24 hours (withdrawn and
@@ -102,7 +103,8 @@ class ClubJoinRequestManager:
         await self.notification_manager.notify_many(
             recipients,
             category=NotificationCategory.join_request,
-            title=f"{user.username} requested to join {club.name}",
+            kind=NotificationKind.join_requested,
+            params={"user": user.username, "club": club.name},
             actor_id=user.id,
             object_type=NotificationObjectType.join_request,
             object_id=join_request.id,
@@ -142,7 +144,8 @@ class ClubJoinRequestManager:
         await self.notification_manager.notify(
             member,
             category=NotificationCategory.join_approval,
-            title=f"Your request to join {club.name} was approved",
+            kind=NotificationKind.join_approved,
+            params={"club": club.name},
             object_type=NotificationObjectType.join_request,
             object_id=join_request.id,
             club_id=club.id,
@@ -179,7 +182,8 @@ class ClubJoinRequestManager:
         await self.notification_manager.notify(
             member,
             category=NotificationCategory.join_approval,
-            title=f"Your request to join {club.name} was declined",
+            kind=NotificationKind.join_declined,
+            params={"club": club.name},
             object_type=NotificationObjectType.join_request,
             object_id=join_request.id,
             club_id=club.id,

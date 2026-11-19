@@ -20,6 +20,8 @@ class NotificationRepository:
             category: str,
             title: str,
             body: str | None = None,
+            kind: str | None = None,
+            params: dict | None = None,
             object_type: str | None = None,
             object_id: int | None = None,
             club_id: int | None = None,
@@ -32,6 +34,8 @@ class NotificationRepository:
             category: Notification category.
             title: Notification title.
             body: Optional notification body.
+            kind: Message kind the text was rendered from.
+            params: Parameters of the message.
             object_type: Optional type of the entity the notification references.
             object_id: Optional ID of the entity the notification references.
             club_id: Optional ID of the club the notification is scoped to.
@@ -45,6 +49,8 @@ class NotificationRepository:
             user_id=user_id,
             club_id=club_id,
             category=category,
+            kind=kind,
+            params=params,
             title=title,
             body=body,
             object_type=object_type,

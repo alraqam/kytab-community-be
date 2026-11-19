@@ -20,6 +20,7 @@ from src.backend.identity.users.repository.user import UserRepository
 from src.backend.identity.profile.schemas.profile import ProfileVisibilityEnum
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory
+from src.backend.notifications.messages import NotificationKind
 
 
 class FollowManager:
@@ -110,7 +111,8 @@ class FollowManager:
             await self.notification_manager.notify(
                 target,
                 category=NotificationCategory.general,
-                title=f"{user.username} wants to follow you",
+                kind=NotificationKind.follow_requested,
+                params={"user": user.username},
                 actor_id=user.id,
             )
         follow_request = await self.follow_request_repo.get_request_by_id(follow_request.id)
@@ -271,7 +273,8 @@ class FollowManager:
                 await self.notification_manager.notify(
                     requester,
                     category=NotificationCategory.general,
-                    title=f"{user.username} accepted your follow request",
+                    kind=NotificationKind.follow_accepted,
+                    params={"user": user.username},
                     actor_id=user.id,
                 )
 

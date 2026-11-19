@@ -19,6 +19,8 @@ class ClubEvent(Base, IntIdMixin, TimeActionMixin):
     timezone = Column(String(50), nullable=False)
     location_text = Column(String(100), nullable=True)
     meeting_url = Column(String(100), nullable=True)
+    # When the "event in 3 days" notice went out; the daily task skips events already announced.
+    club_reminder_sent_at = Column(DateTime(timezone=True), nullable=True)
 
 class EventRSVP(Base, IntIdMixin, TimeActionMixin):
     """ORM model representing a user's RSVP response to a club event."""

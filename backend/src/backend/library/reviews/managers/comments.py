@@ -11,6 +11,7 @@ from src.backend.library.reviews.repositories.comments import ReviewCommentRepos
 from src.backend.library.reviews.schemas.review import CreateReviewComment, UpdateReviewComment
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 
 class ReviewCommentManager:
@@ -53,7 +54,8 @@ class ReviewCommentManager:
             await self.notification_manager.notify(
                 owner,
                 category=NotificationCategory.general,
-                title=f"{user.username} commented on your review",
+                kind=NotificationKind.review_commented,
+                params={"user": user.username},
                 actor_id=user.id,
                 object_type=NotificationObjectType.comment,
                 object_id=response.id,

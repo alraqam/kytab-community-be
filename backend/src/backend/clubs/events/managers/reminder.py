@@ -11,6 +11,7 @@ from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 
 class EventReminderManager:
@@ -95,7 +96,8 @@ class EventReminderManager:
                 await self.notification_manager.notify(
                     user,
                     category=NotificationCategory.event_reminder,
-                    title=f"{event.title} starts in {reminder.minutes_before} minutes",
+                    kind=NotificationKind.event_starts_soon,
+                    params={"event": event.title, "minutes": reminder.minutes_before},
                     object_type=NotificationObjectType.event,
                     object_id=event.id,
                     club_id=event.club_id,

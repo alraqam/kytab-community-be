@@ -13,6 +13,7 @@ from src.backend.core.time import utcnow_naive
 from src.backend.identity.auth.models.auth import User
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 
 async def close_expired_polls(session: AsyncSession) -> int:
@@ -45,7 +46,8 @@ async def close_expired_polls(session: AsyncSession) -> int:
         await notification_manager.notify_many(
             list(members),
             category=NotificationCategory.poll_closing,
-            title=f"The poll in {club.name} has closed",
+            kind=NotificationKind.poll_closed,
+            params={"club": club.name},
             object_type=NotificationObjectType.poll,
             object_id=poll.id,
             club_id=poll.club_id,

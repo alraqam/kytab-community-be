@@ -1,9 +1,11 @@
 import asyncio
+from html import escape
 
 from src.backend.celery_app import celery_app
 from src.backend.core.services import _send_email_sync
+from src.backend.core.task import DELIVERY_RETRY
 
-@celery_app.task
+@celery_app.task(**DELIVERY_RETRY)
 def send_notification_email(to_email: str, title: str, body: str | None) -> None:
     """Celery task that sends a notification as an email.
 
@@ -22,10 +24,11 @@ async def _send_notification_email(to_email: str, title: str, body: str | None) 
         title: Notification title, used as the email subject and fallback content.
         body: Notification body, or None to fall back to the title.
     """
-    html = f"<p>{body or title}</p>"
+    # Titles and bodies carry user text (names, club names, warnings): escape it.
+    html = f"<p>{escape(body or title)}</p>"
     await asyncio.to_thread(_send_email_sync, to_email, title, html)
 
-@celery_app.task
+@celery_app.task(**DELIVERY_RETRY)
 def send_digest_email(to_email: str, titles: list[str]) -> None:
     """Celery task that sends a digest email summarizing recent notification titles.
 
@@ -42,6 +45,6 @@ async def _send_digest_email(to_email: str, titles: list[str]) -> None:
         to_email: Recipient email address.
         titles: Titles of the notifications to include in the digest.
     """
-    items = "".join(f"<li>{title}</li>" for title in titles)
-    html = f"<p>You have {len(titles)} new updates:</p><ul>{items}</ul>"
-    await asyncio.to_thread(_send_email_sync, to_email, "Your activity digest", html)
+    items = "".join(f"<li>{escape(title)}</li>" for title in titles)
+    html = f"<p>{len(titles)} ta yangilik:</p><ul>{items}</ul>"
+    await asyncio.to_thread(_send_email_sync, to_email, "Faollik jamlanmasi", html)

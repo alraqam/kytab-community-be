@@ -27,6 +27,7 @@ from src.backend.identity.users.dependencies.user import is_staff
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 MENTION_PATTERN = re.compile(r"@(\w+)")
 
@@ -72,9 +73,9 @@ class PostManager:
             await self.notification_manager.notify(
                 mentioned,
                 category=NotificationCategory.mention,
-                title=f"{user.username} mentioned you in {club.name}",
+                kind=NotificationKind.mentioned,
+                params={"user": user.username, "club": club.name, "post": post.title},
                 actor_id=user.id,
-                body=post.title,
                 object_type=NotificationObjectType.post,
                 object_id=post.id,
                 club_id=club.id,
@@ -101,7 +102,8 @@ class PostManager:
             await self.notification_manager.notify(
                 author,
                 category=NotificationCategory.reply,
-                title=f"{user.username} replied to you in {club.name}",
+                kind=NotificationKind.replied,
+                params={"user": user.username, "club": club.name},
                 actor_id=user.id,
                 object_type=NotificationObjectType.post,
                 object_id=post.id,

@@ -1,10 +1,11 @@
 from dataclasses import dataclass
-from datetime import datetime, timezone, date
+from datetime import datetime, timezone, timedelta
 
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, cast, func, Date
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src.backend.clubs.clubs.models.club import Club
 from src.backend.clubs.events.models.event import ClubEvent
 
 
@@ -162,23 +163,46 @@ class ClubEventRepository:
         event = result.scalars().all()
         return event
 
-    async def get_event_with_time(
+    async def get_events_for_club_reminder(
             self,
-            start_date: date,
+            now: datetime,
+            days_ahead: int,
     ) -> list[ClubEvent]:
-        """Lists events starting on the given date, with their club preloaded.
+        """Lists events of active clubs that start `days_ahead` days from today, in the event's own
+        time zone, and were not announced yet; their club is preloaded.
 
         Args:
-            start_date: Date to match against event start times.
+            now: Current moment (timezone-aware).
+            days_ahead: How many days ahead the event starts.
 
         Returns:
             List of matching ClubEvent instances.
         """
+        local_start_day = cast(func.timezone(ClubEvent.timezone, ClubEvent.start_at), Date)
+        local_target_day = cast(func.timezone(ClubEvent.timezone, now) + timedelta(days=days_ahead), Date)
         stmt = (
             select(ClubEvent)
-            .where(ClubEvent.start_at == start_date)
+            .join(Club, Club.id == ClubEvent.club_id)
+            .where(
+                local_start_day == local_target_day,
+                ClubEvent.club_reminder_sent_at.is_(None),
+                Club.is_archived.is_not(True),
+            )
             .options(selectinload(ClubEvent.club))
         )
         result = await self.session.execute(stmt)
-        events = result.scalars().all()
-        return events
+        return list(result.scalars().all())
+
+    async def mark_club_reminder_sent(
+            self,
+            event: ClubEvent,
+            now: datetime,
+    ) -> None:
+        """Records that the event's club reminder went out.
+
+        Args:
+            event: ClubEvent instance.
+            now: Moment of sending.
+        """
+        event.club_reminder_sent_at = now
+        await self.session.flush()

@@ -15,6 +15,7 @@ from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 class PostReactionManager:
     """Handles business logic for reactions on posts: creation, deletion, retrieval, and reaction notifications."""
@@ -76,7 +77,8 @@ class PostReactionManager:
             await self.notification_manager.notify(
                 author,
                 category=NotificationCategory.general,
-                title=f"{user.username} reacted {request.emoji} to your post",
+                kind=NotificationKind.post_reaction,
+                params={"user": user.username, "emoji": request.emoji},
                 actor_id=user.id,
                 object_type=NotificationObjectType.post,
                 object_id=post.id,

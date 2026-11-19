@@ -9,6 +9,7 @@ from src.backend.library.reviews.models.review import Review, ReviewLike
 from src.backend.library.reviews.repositories.like import ReviewLikeRepository
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory
+from src.backend.notifications.messages import NotificationKind
 
 
 class ReviewLikeManager:
@@ -52,7 +53,8 @@ class ReviewLikeManager:
                 await self.notification_manager.notify(
                     owner,
                     category=NotificationCategory.general,
-                    title=f"{user.username} liked your review",
+                    kind=NotificationKind.review_liked,
+                    params={"user": user.username},
                     actor_id=user.id,
                 )
             return await self.like_repo.get_like_by_id(response.id)

@@ -5,6 +5,7 @@ from src.backend.catalog.books.schemas import PageRequest, PageResult
 from src.backend.catalog.books.models.book import Work
 from src.backend.catalog.books.repository.work import WorkRepository
 from src.backend.catalog.books.schemas.work import CreateWork, UpdateWork, GetWork, BookSort
+from src.backend.notifications.messages import NotificationKind
 
 
 class WorkManager:
@@ -211,8 +212,8 @@ class WorkManager:
             await notification_manager.notify(
                 user,
                 category=NotificationCategory.general,
-                title=f'"{source_title}" was merged into "{target_title}"',
-                body="You had reviewed both books; your later review was kept.",
+                kind=NotificationKind.works_merged,
+                params={"source": source_title, "target": target_title},
                 object_type=NotificationObjectType.work,
                 object_id=target_id,
             )

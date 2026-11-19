@@ -512,7 +512,8 @@ async def test_merge_keeps_the_later_review_with_its_comments_and_notifies(clien
     assert await count(db_session, ReviewComment, ReviewComment.review_id == newer_id) == 1
     assert await count(db_session, ReviewLike, ReviewLike.review_id == newer_id) == 1
     assert await count(db_session, Notification, Notification.user_id == user.id,
-                       Notification.title == '"Dup" was merged into "Kept"') == 1
+                       Notification.kind == "works_merged",
+                       Notification.params == {"source": "Dup", "target": "Kept"}) == 1
 
 
 async def test_merge_folds_votes_when_both_books_are_poll_candidates(client, db_session, librarian, club_setup):
@@ -656,7 +657,9 @@ async def test_approval_creates_the_book_and_sends_a_link(client, db_session, li
     assert [a["name"] for a in page["authors"]] == ["Yangi Muallif"]
     assert await count(db_session, Edition, Edition.work_id == work_id, Edition.isbn == "9789943000000") == 1
     [note] = await notifications_of(db_session, user)
-    assert (note.title, note.object_type, note.object_id) == ('"Yangi roman" was added to the catalog', "work", work_id)
+    assert (note.kind, note.params, note.object_type, note.object_id) == (
+        "submission_approved", {"book": "Yangi roman"}, "work", work_id)
+    assert note.title == "«Yangi roman» katalogga qo'shildi"
     assert await count(db_session, ShelfItem, ShelfItem.work_id == work_id) == 0  # not shelved automatically
 
 
@@ -695,7 +698,7 @@ async def test_rejection_tells_the_submitter_without_a_link(client, db_session, 
 
     assert response.status_code == 204
     [note] = await notifications_of(db_session, user)
-    assert (note.title, note.object_type) == ('"Yangi kitob" was not added to the catalog', None)
+    assert (note.kind, note.params, note.object_type) == ("submission_rejected", {"book": "Yangi kitob"}, None)
 
 
 async def test_set_work_relinks_only_approved_submissions(client, db_session, librarian, user):

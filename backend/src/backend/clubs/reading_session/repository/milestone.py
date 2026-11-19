@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import date
+from datetime import datetime, date
 
 from sqlalchemy import select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -184,3 +184,31 @@ class MilestoneRepository:
         )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
+
+    async def mark_opened_notice_sent(
+            self,
+            milestone: Milestone,
+            now: datetime,
+    ) -> None:
+        """Records that "this stage started" went out for the milestone.
+
+        Args:
+            milestone: Milestone instance.
+            now: Moment of sending.
+        """
+        milestone.opened_notice_sent_at = now
+        await self.session.flush()
+
+    async def mark_ending_notice_sent(
+            self,
+            milestone: Milestone,
+            now: datetime,
+    ) -> None:
+        """Records that "this stage ends tomorrow" went out for the milestone.
+
+        Args:
+            milestone: Milestone instance.
+            now: Moment of sending.
+        """
+        milestone.ending_notice_sent_at = now
+        await self.session.flush()

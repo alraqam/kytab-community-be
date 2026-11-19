@@ -4,7 +4,9 @@ from datetime import datetime, timedelta, timezone
 from jose import jwt, JWTError
 
 from src.backend.celery_app import celery_app
+from src.backend.core.email_messages import render_email
 from src.backend.core.services import _send_email_sync
+from src.backend.core.task import DELIVERY_RETRY
 from src.backend.core.settings import settings
 from src.backend.identity.auth.exceptions.auth import InvalidTokenTypeError, InvalidTokenError
 from src.backend.identity.auth.models.auth import User
@@ -101,7 +103,7 @@ async def decode_password_reset_token(token: str, manager) -> int:
         raise InvalidTokenError("Invalid token")
     return user.id
 
-@celery_app.task
+@celery_app.task(**DELIVERY_RETRY)
 def send_verification_email(to_email: str, token: str) -> None:
     """Celery task that sends an email-verification email synchronously in a background worker.
 
@@ -119,10 +121,10 @@ async def _send_verification_email_async(to_email: str, token: str) -> None:
         token: Email verification token to embed in the link.
     """
     link = f"{settings.FRONTEND_URL}/verify-email?token={token}"
-    html = f'<p>Click <a href="{link}">here</a> to verify your email. Expires in 24h.</p>'
-    await asyncio.to_thread(_send_email_sync, to_email, "Verify your email", html)
+    subject, html = render_email("verify_email", {"link": link})
+    await asyncio.to_thread(_send_email_sync, to_email, subject, html)
 
-@celery_app.task
+@celery_app.task(**DELIVERY_RETRY)
 def send_password_reset_email(to_email: str, token: str) -> None:
     """Celery task that sends a password-reset email synchronously in a background worker.
 
@@ -140,5 +142,5 @@ async def _send_password_reset_email(to_email: str, token: str) -> None:
         token: Password-reset token to embed in the link.
     """
     link = f"{settings.FRONTEND_URL}/password_reset?token={token}"
-    html = f'<p>Click <a href="{link}">here</a> to reset your password. Expires in 10 minutes.</p>'
-    await asyncio.to_thread(_send_email_sync, to_email, "Password reset", html)
+    subject, html = render_email("password_reset", {"link": link})
+    await asyncio.to_thread(_send_email_sync, to_email, subject, html)

@@ -53,6 +53,10 @@ class GetNotification(BaseModel):
     club_id: int | None = None
     club_name: str | None = None
     category: NotificationCategory
+    # Message kind and parameters: the frontend builds the text from these (see notifications/messages.py).
+    kind: str | None = None
+    params: dict | None = None
+    # The message rendered in the default language; shown when kind is missing (older notifications).
     title: str
     body: str | None = None
     object_type: NotificationObjectType | None = None

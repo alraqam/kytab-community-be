@@ -1,5 +1,6 @@
 from sqlalchemy import Column, BigInteger, ForeignKey, String, Boolean, Text, DateTime, UniqueConstraint, Integer, select, \
     Index, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import column_property
 
 from src.backend.clubs.clubs.models.club import Club
@@ -16,6 +17,10 @@ class Notification(Base, IntIdMixin, TimeActionMixin):
     user_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     club_id = Column(BigInteger, ForeignKey("clubs.id", ondelete="CASCADE"), nullable=True)
     category = Column(String(100), nullable=False)
+    # What happened and its details; the frontend renders the text from these in the reader's language.
+    kind = Column(String(50), nullable=True)
+    params = Column(JSONB, nullable=True)
+    # The same message rendered in the default language (email, push, digest, and old rows without a kind).
     title = Column(String(255), nullable=False)
     body = Column(Text, nullable=True)
     object_type = Column(String(100), nullable=True)

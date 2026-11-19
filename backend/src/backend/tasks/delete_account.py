@@ -17,8 +17,8 @@ DELETION_GRACE_DAYS = 30
 async def _hand_over_owned_clubs(session: AsyncSession, leaving_user_ids: list[int]) -> None:
     """Passes each club owned by an erased user to a successor so the club and its content survive.
 
-    The successor is the longest-standing club moderator, or, without one, the longest-standing
-    member. A club with nobody else in it is left alone and goes with its owner.
+    The successor is the longest-standing active club moderator, or, without one, the longest-standing
+    active member. A club with nobody else able to take it is left alone and goes with its owner.
 
     Args:
         session: Async SQLAlchemy session.
@@ -27,12 +27,16 @@ async def _hand_over_owned_clubs(session: AsyncSession, leaving_user_ids: list[i
     clubs = (await session.execute(select(Club).where(Club.owner_id.in_(leaving_user_ids)))).scalars().all()
     for club in clubs:
         for role in (MemberRole.club_moderator, MemberRole.member):
+            # Not someone in their own deletion grace period or suspended: they would not run the club.
             successor = await session.scalar(
                 select(ClubMembership)
+                .join(User, User.id == ClubMembership.user_id)
                 .where(
                     ClubMembership.club_id == club.id,
                     ClubMembership.role == role,
                     ClubMembership.user_id.not_in(leaving_user_ids),
+                    User.is_deleted.is_(False),
+                    User.is_active.is_(True),
                 )
                 .order_by(ClubMembership.created_at, ClubMembership.id)
                 .limit(1)

@@ -30,6 +30,9 @@ class Milestone(Base, IntIdMixin, TimeActionMixin):
     boundary_value = Column(BigInteger, nullable=False)
     target_date = Column(Date, nullable=False)
     order_index = Column(Integer, nullable=False, default=0)
+    # When "this stage started" / "this stage ends tomorrow" went out, so a re-run never repeats them.
+    opened_notice_sent_at = Column(DateTime(timezone=True), nullable=True)
+    ending_notice_sent_at = Column(DateTime(timezone=True), nullable=True)
 
 class MilestoneProgress(Base, IntIdMixin, TimeActionMixin):
     """ORM model tracking a single user's progress toward a milestone in a reading session."""

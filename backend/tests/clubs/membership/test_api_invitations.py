@@ -127,7 +127,7 @@ async def test_invitee_accepts_and_joins_and_inviter_is_notified(client, db_sess
     assert (await membership_of(db_session, private_setup.club.id, private_setup.outsider.id)).role == "member"
     await db_session.refresh(invitation)
     assert invitation.status == "accepted"
-    assert any("accepted" in n.title for n in await notifications_for(db_session, private_setup.moderator.id))
+    assert any(n.kind == "invite_accepted" for n in await notifications_for(db_session, private_setup.moderator.id))
 
 
 @pytest.mark.parametrize("action", ["accept", "decline"])

@@ -9,6 +9,7 @@ import { api, type NotificationView } from "@/lib/api";
 import { authErrorMessage } from "@/lib/auth/errors";
 import { cn } from "@/lib/cn";
 import { formatDate, formatRelative, formatTime } from "@/lib/format";
+import { notificationText } from "@/lib/notifications/messages";
 import { paths } from "@/lib/social/paths";
 
 /** Bolds the actor and club names, and a leading "Eslatma:" style label. */
@@ -154,7 +155,8 @@ export function NotificationItem({ n, onRead }: Props) {
     );
   }
 
-  const names = [n.actor_fullname ?? "", n.club_name ?? ""];
+  const text = notificationText(n);
+  const names = [n.actor_fullname ?? "", n.actor_username ?? "", n.club_name ?? ""];
   const actorHref = n.actor_username || n.actor_id != null ? paths.profile({ id: n.actor_id, username: n.actor_username }) : null;
 
   return (
@@ -176,10 +178,10 @@ export function NotificationItem({ n, onRead }: Props) {
       </div>
       <div className="min-w-0 flex-1 pr-6">
         <p className="text-[0.9375rem] leading-relaxed text-text">
-          <Emphasized text={n.title} names={names} />{" "}
+          <Emphasized text={text.title} names={names} />{" "}
           {n.milestone_label && <MilestoneTag label={n.milestone_label} locked={n.locked} />}
         </p>
-        {n.body && !n.locked && <p className="mt-1 text-sm text-muted">{n.body}</p>}
+        {text.body && !n.locked && <p className="mt-1 text-sm text-muted">{text.body}</p>}
         {n.locked && clubId != null && (
           <LockedPreview className="mt-3" href={paths.discussions(clubId)} linkLabel="Baribir ochish" />
         )}

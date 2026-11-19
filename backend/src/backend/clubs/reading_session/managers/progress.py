@@ -14,6 +14,7 @@ from src.backend.clubs.reading_session.repository.prompt import DiscussionPrompt
 from src.backend.identity.auth.models.auth import User
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 
 class MilestoneProgressManager:
@@ -59,8 +60,8 @@ class MilestoneProgressManager:
             await self.notification_manager.notify(
                 user,
                 category=NotificationCategory.discussion_prompt,
-                title=f"Discussion prompt unlocked: \"{label}\"",
-                body=prompt.text,
+                kind=NotificationKind.prompt_unlocked,
+                params={"stage": label, "prompt": prompt.text},
                 object_type=NotificationObjectType.discussion_prompt,
                 object_id=prompt.id,
                 club_id=reading_session.club_id,

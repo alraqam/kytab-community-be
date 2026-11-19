@@ -173,8 +173,8 @@ async def test_owner_kicks_member_and_member_is_notified(client, db_session, clu
 
     assert response.status_code == 204
     assert await membership_of(db_session, club_setup.club.id, club_setup.member.id) is None
-    titles = [n.title for n in await notifications_for(db_session, club_setup.member.id)]
-    assert any("removed" in t for t in titles)
+    kinds = [n.kind for n in await notifications_for(db_session, club_setup.member.id)]
+    assert "member_removed" in kinds
 
 
 async def test_owner_kicks_moderator(client, db_session, club_setup):

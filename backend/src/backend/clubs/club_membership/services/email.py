@@ -5,7 +5,9 @@ from jose import jwt, JWTError
 
 from src.backend.celery_app import celery_app
 from src.backend.clubs.club_membership.models.membership import ClubInvitation
+from src.backend.core.email_messages import render_email
 from src.backend.core.services import _send_email_sync
+from src.backend.core.task import DELIVERY_RETRY
 from src.backend.core.settings import settings
 from src.backend.identity.auth.exceptions.auth import InvalidTokenError
 
@@ -52,7 +54,7 @@ async def decode_club_invite_token(token: str) -> int:
     except (KeyError, ValueError):
         raise InvalidTokenError("Invalid token")
 
-@celery_app.task
+@celery_app.task(**DELIVERY_RETRY)
 def send_club_invite_email(to_email: str, token: str) -> None:
     """Celery task that sends a club invitation email.
 
@@ -70,5 +72,5 @@ async def _send_club_invite_email(to_email: str, token: str) -> None:
         token: Club invite JWT included in the email link.
     """
     link = f"{settings.FRONTEND_URL}/club_invite?token={token}"
-    html = f'<p>Click <a href="{link}">here</a> for more information. Expires in 14 days.</p>'
-    await asyncio.to_thread(_send_email_sync, to_email, "Club invitation", html)
+    subject, html = render_email("club_invite", {"link": link})
+    await asyncio.to_thread(_send_email_sync, to_email, subject, html)

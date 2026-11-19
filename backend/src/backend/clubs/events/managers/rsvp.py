@@ -1,3 +1,4 @@
+from src.backend.clubs.events.schemas.event import RSVPStatus
 from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,7 @@ from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 
 class EventRSVPManager:
@@ -81,7 +83,8 @@ class EventRSVPManager:
             await self.notification_manager.notify(
                 creator,
                 category=NotificationCategory.general,
-                title=f"{user.username} RSVP'd {request.status} to {event.title}",
+                kind=NotificationKind.event_rsvp,
+                params={"user": user.username, "event": event.title, "rsvp": RSVPStatus(request.status).value},
                 actor_id=user.id,
                 object_type=NotificationObjectType.event,
                 object_id=event.id,

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone, date
+from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,7 @@ from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 
 class ClubEventManager:
@@ -39,7 +40,8 @@ class ClubEventManager:
             user: User,
             club: Club,
             category: str,
-            title: str,
+            kind: NotificationKind,
+            params: dict,
             object_type: str,
             object_id: int,
     ) -> None:
@@ -62,7 +64,8 @@ class ClubEventManager:
         await self.notification_manager.notify_many(
             recipients,
             category=category,
-            title=title,
+            kind=kind,
+            params=params,
             object_type=object_type,
             object_id=object_id,
             club_id=club.id,
@@ -114,7 +117,8 @@ class ClubEventManager:
         await self._notify_other_members(
             user, club,
             category=NotificationCategory.general,
-            title=f"New event in {club.name}: {response.title}",
+            kind=NotificationKind.event_created,
+            params={"club": club.name, "event": response.title},
             object_type=NotificationObjectType.event,
             object_id=response.id,
         )
@@ -173,7 +177,8 @@ class ClubEventManager:
         await self._notify_other_members(
             user, club,
             category=NotificationCategory.general,
-            title=f"Event updated in {club.name}: {event.title}",
+            kind=NotificationKind.event_updated,
+            params={"club": club.name, "event": event.title},
             object_type=NotificationObjectType.event,
             object_id=event.id,
         )
@@ -251,22 +256,34 @@ class ClubEventManager:
         )
         return events
 
-    async def get_event_with_date(
+    async def get_events_for_club_reminder(
             self,
-            start_date: date
-    ):
-        """Lists events starting on the given date, with their club preloaded.
+            now: datetime,
+            days_ahead: int,
+    ) -> list[ClubEvent]:
+        """Lists not-yet-announced events of active clubs starting `days_ahead` days from today (event's time zone).
 
         Args:
-            start_date: Date to match against event start times.
+            now: Current moment (timezone-aware).
+            days_ahead: How many days ahead the event starts.
 
         Returns:
             List of matching ClubEvent instances.
         """
-        events = await self.event_repo.get_event_with_time(
-            start_date=start_date,
-        )
-        return events
+        return await self.event_repo.get_events_for_club_reminder(now, days_ahead)
+
+    async def mark_club_reminder_sent(
+            self,
+            event: ClubEvent,
+            now: datetime,
+    ) -> None:
+        """Records that the event's club reminder went out.
+
+        Args:
+            event: ClubEvent instance.
+            now: Moment of sending.
+        """
+        await self.event_repo.mark_club_reminder_sent(event, now)
 
     async def get_event_by_id(
             self,

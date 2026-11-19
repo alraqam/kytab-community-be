@@ -22,6 +22,7 @@ from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 
 
@@ -89,8 +90,8 @@ class ClubInvitationManager:
         await self.notification_manager.create_notification(
             user_id=invited_user.id,
             category=NotificationCategory.club_invite,
-            title=f"You've been invited to join {club.name}",
-            body=f"{user.username} invited you to join {club.name}",
+            kind=NotificationKind.club_invite,
+            params={"club": club.name, "user": user.username},
             actor_id=user.id,
             object_type=NotificationObjectType.invitation,
             object_id=invitation.id,
@@ -154,8 +155,8 @@ class ClubInvitationManager:
         await self.notification_manager.create_notification(
             user_id=invited_user.id,
             category=NotificationCategory.club_invite,
-            title=f"You've been invited to join {club.name}",
-            body=f"{user.username} invited you to join {club.name}",
+            kind=NotificationKind.club_invite,
+            params={"club": club.name, "user": user.username},
             actor_id=user.id,
             object_type=NotificationObjectType.invitation,
             object_id=invitation.id,
@@ -221,7 +222,8 @@ class ClubInvitationManager:
         await self.notification_manager.notify(
             inviter,
             category=NotificationCategory.general,
-            title=f"{user.username} accepted your invite to {club.name}",
+            kind=NotificationKind.invite_accepted,
+            params={"user": user.username, "club": club.name},
             actor_id=user.id,
             object_type=NotificationObjectType.invitation,
             object_id=invitation.id,

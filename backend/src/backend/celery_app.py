@@ -7,7 +7,7 @@ from src.backend.core.settings import settings
 
 celery_app = Celery(
     broker=settings.RABBITMQ_URL,
-    backend="redis://redis:6379/1",
+    backend=settings.CELERY_RESULT_BACKEND,
     include=[
         "src.backend.core.all_models",
         "src.backend.tasks",
@@ -21,6 +21,7 @@ celery_app = Celery(
 celery_app.conf.update(
     task_serializer="json",
     result_serializer="json",
+    # Crontab times below are Tashkent times (stored and compared in UTC internally).
     timezone="Asia/Tashkent",
     enable_utc=True,
     task_acks_late=True,
@@ -65,5 +66,3 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(minute=0),
     },
 }
-
-celery_app.conf.timezone = "UTC"

@@ -18,6 +18,7 @@ from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 
 class VotingPollManager:
@@ -45,7 +46,8 @@ class VotingPollManager:
             user: User,
             club: Club,
             category: str,
-            title: str,
+            kind: NotificationKind,
+            params: dict,
             object_type: str,
             object_id: int,
     ) -> None:
@@ -58,7 +60,8 @@ class VotingPollManager:
         await self.notification_manager.notify_many(
             recipients,
             category=category,
-            title=title,
+            kind=kind,
+            params=params,
             object_type=object_type,
             object_id=object_id,
             club_id=club.id,
@@ -108,7 +111,8 @@ class VotingPollManager:
         await self._notify_other_members(
             user, club,
             category=NotificationCategory.poll_opening,
-            title=f"A new poll is open in {club.name}",
+            kind=NotificationKind.poll_opened,
+            params={"club": club.name},
             object_type=NotificationObjectType.poll,
             object_id=response.id,
         )
@@ -177,7 +181,8 @@ class VotingPollManager:
         await self._notify_other_members(
             user, club,
             category=NotificationCategory.poll_closing,
-            title=f"The poll in {club.name} has closed",
+            kind=NotificationKind.poll_closed,
+            params={"club": club.name},
             object_type=NotificationObjectType.poll,
             object_id=poll.id,
         )

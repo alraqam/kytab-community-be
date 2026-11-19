@@ -141,7 +141,7 @@ async def test_member_sets_club_preference(client, club_setup):
 async def test_muted_preference_stops_in_app_notification(db_session, user):
     await make_preference(db_session, user, is_muted=True)
 
-    await NotificationManager(db_session).notify(user, category="general", title="Hi")
+    await NotificationManager(db_session).notify(user, category="general", kind="report_reviewed")
 
     assert await in_app_count(db_session, user) == 0
 
@@ -152,17 +152,17 @@ async def test_club_preference_overrides_general_one(db_session, club_setup):
     await make_preference(db_session, member, club=club_setup.club, in_app_enabled=False)
 
     manager = NotificationManager(db_session)
-    await manager.notify(member, category="general", title="Club", club_id=club_setup.club.id)
-    await manager.notify(member, category="general", title="Elsewhere")
+    await manager.notify(member, category="general", kind="report_reviewed", club_id=club_setup.club.id)
+    await manager.notify(member, category="general", kind="report_dismissed")
 
-    titles = list(await db_session.scalars(select(Notification.title).where(Notification.user_id == member.id)))
-    assert titles == ["Elsewhere"]
+    kinds = list(await db_session.scalars(select(Notification.kind).where(Notification.user_id == member.id)))
+    assert kinds == ["report_dismissed"]
 
 
 async def test_email_preference_dispatches_email_task(db_session, user, celery_calls):
     await make_preference(db_session, user, email_enabled=True)
 
-    await NotificationManager(db_session).notify(user, category="general", title="Hi")
+    await NotificationManager(db_session).notify(user, category="general", kind="report_reviewed")
 
     assert len(celery_calls.named("send_notification_email")) == 1
 
@@ -170,7 +170,7 @@ async def test_email_preference_dispatches_email_task(db_session, user, celery_c
 async def test_global_mute_silences_categories_without_a_saved_preference(client, db_session, user):
     # FR-NTF-04: "with a global mute". A new user has no preference rows yet.
     response = await client.put(f"{API}/preferences/mute", headers=headers(user))
-    await NotificationManager(db_session).notify(user, category="mention", title="You were mentioned")
+    await NotificationManager(db_session).notify(user, category="mention", kind="mentioned", params={"user": "ali", "club": "Klub"})
 
     assert response.status_code == 204
     assert await in_app_count(db_session, user) == 0
@@ -180,7 +180,7 @@ async def test_unmute_restores_delivery(client, db_session, user):
     await make_preference(db_session, user, is_muted=True)
 
     await client.put(f"{API}/preferences/unmute", headers=headers(user))
-    await NotificationManager(db_session).notify(user, category="general", title="Back")
+    await NotificationManager(db_session).notify(user, category="general", kind="report_reviewed")
 
     assert await in_app_count(db_session, user) == 1
 
@@ -222,7 +222,7 @@ async def test_global_mute_then_unmute_restores_in_app_only(client, db_session, 
     await client.put(f"{API}/preferences/mute", headers=headers(user))
     await client.put(f"{API}/preferences/unmute", headers=headers(user))
 
-    await NotificationManager(db_session).notify(user, category="mention", title="Back")
+    await NotificationManager(db_session).notify(user, category="mention", kind="mentioned", params={"user": "ali", "club": "Klub"})
 
     assert await in_app_count(db_session, user) == 1
     assert celery_calls.named("send_notification_email") == []  # the mute rows do not switch email on

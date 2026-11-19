@@ -1,3 +1,4 @@
+import smtplib
 from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
@@ -17,3 +18,16 @@ async def task_session():
     async with async_session() as session:
         yield session
     await engine.dispose()
+
+
+class TransientDeliveryError(Exception):
+    """A push/email delivery failed for a reason worth retrying (service down, rate limited)."""
+
+
+DELIVERY_RETRY = dict(
+    autoretry_for=(smtplib.SMTPException, OSError, TransientDeliveryError),
+    retry_backoff=60,
+    retry_backoff_max=1800,
+    retry_jitter=True,
+    max_retries=5,
+)

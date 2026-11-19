@@ -20,6 +20,7 @@ from src.backend.identity.profile.permissions.profile import ensure_profile_visi
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 
 class ClubMembershipManager:
@@ -219,7 +220,8 @@ class ClubMembershipManager:
         await self.notification_manager.notify(
             member,
             category=NotificationCategory.general,
-            title=f"You were removed from {club.name}",
+            kind=NotificationKind.member_removed,
+            params={"club": club.name},
             club_id=club.id,
         )
 
@@ -351,7 +353,8 @@ class ClubMembershipManager:
         await self.notification_manager.notify(
             member,
             category=NotificationCategory.general,
-            title=f"You were made a moderator of {club.name}",
+            kind=NotificationKind.moderator_assigned,
+            params={"club": club.name},
             club_id=club.id,
         )
 
@@ -390,7 +393,8 @@ class ClubMembershipManager:
         await self.notification_manager.notify(
             member,
             category=NotificationCategory.general,
-            title=f"You are no longer a moderator of {club.name}",
+            kind=NotificationKind.moderator_removed,
+            params={"club": club.name},
             club_id=club.id,
         )
 

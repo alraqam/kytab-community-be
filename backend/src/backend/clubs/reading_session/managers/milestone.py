@@ -18,6 +18,7 @@ from src.backend.identity.auth.models.auth import User
 from src.backend.identity.users.managers.user import UserManager
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 
 class MilestoneManager:
@@ -39,7 +40,8 @@ class MilestoneManager:
             self,
             user: User,
             club,
-            title: str,
+            kind: NotificationKind,
+            params: dict,
             object_id: int,
     ) -> None:
         """Notifies all club members except the acting user about a reading schedule change.
@@ -59,7 +61,8 @@ class MilestoneManager:
         await self.notification_manager.notify_many(
             recipients,
             category=NotificationCategory.general,
-            title=title,
+            kind=kind,
+            params=params,
             object_type=NotificationObjectType.milestone,
             object_id=object_id,
             club_id=club.id,
@@ -114,7 +117,8 @@ class MilestoneManager:
 
         await self._notify_schedule_change(
             user, club,
-            title=f"Reading schedule updated in {club.name}: milestone \"{response.label}\" added",
+            kind=NotificationKind.milestone_added,
+            params={"club": club.name, "stage": response.label},
             object_id=response.id,
         )
         return response
@@ -174,7 +178,8 @@ class MilestoneManager:
 
         await self._notify_schedule_change(
             user, club,
-            title=f"Reading schedule updated in {club.name}: milestone \"{milestone.label}\" changed",
+            kind=NotificationKind.milestone_changed,
+            params={"club": club.name, "stage": milestone.label},
             object_id=milestone.id,
         )
 
@@ -210,7 +215,8 @@ class MilestoneManager:
 
         await self._notify_schedule_change(
             user, club,
-            title=f"Reading schedule updated in {club.name}: milestone \"{milestone_label}\" removed",
+            kind=NotificationKind.milestone_removed,
+            params={"club": club.name, "stage": milestone_label},
             object_id=milestone_id,
         )
 

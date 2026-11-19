@@ -38,6 +38,10 @@ export interface GetNotification {
   club_id: number | null;
   club_name: string | null;
   category: NotificationCategory;
+  /** Message kind and parameters; the text is built from them (lib/notifications/messages.ts). */
+  kind?: string | null;
+  params?: Record<string, string | number | null> | null;
+  /** Rendered text, shown for older notifications without a kind. */
   title: string;
   body: string | null;
   object_type: NotificationObjectType | null;

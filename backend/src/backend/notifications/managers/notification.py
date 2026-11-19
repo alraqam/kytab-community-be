@@ -8,7 +8,8 @@ from src.backend.notifications.filters.notification import NotificationFilter
 from src.backend.notifications.managers.preference import NotificationPreferenceManager
 from src.backend.notifications.models.notification import Notification, NotificationPreference
 from src.backend.notifications.services.push import send_notification_push
-from src.backend.notifications.schemas.notification import GetNotification
+from src.backend.notifications.messages import NotificationKind, render
+from src.backend.notifications.schemas.notification import GetNotification, DigestFrequency
 from src.backend.notifications.services.details import to_notification_views
 from src.backend.notifications.repository.notification import NotificationRepository
 from src.backend.notifications.repository.push_subscription import PushSubscriptionRepository
@@ -33,20 +34,20 @@ class NotificationManager:
             self,
             user_id: int,
             category: str,
-            title: str,
-            body: str | None = None,
+            kind: NotificationKind,
+            params: dict | None = None,
             object_type: str | None = None,
             object_id: int | None = None,
             club_id: int | None = None,
             actor_id: int | None = None,
     ) -> Notification:
-        """Creates a notification row for a user.
+        """Creates a notification row for a user, with its text rendered from the message catalog.
 
         Args:
             user_id: ID of the user the notification is for.
             category: Notification category.
-            title: Notification title.
-            body: Optional notification body.
+            kind: Message kind (selects the text).
+            params: Message parameters (club, user, ...).
             object_type: Optional type of the entity the notification references.
             object_id: Optional ID of the entity the notification references.
             club_id: Optional ID of the club the notification is scoped to.
@@ -55,10 +56,13 @@ class NotificationManager:
         Returns:
             Newly created Notification instance.
         """
+        title, body = render(kind, params)
         result = await self.notification_repo.create_notification(
             actor_id=actor_id,
             user_id=user_id,
             category=category,
+            kind=NotificationKind(kind).value,
+            params=params or {},
             title=title,
             body=body,
             object_type=object_type,
@@ -94,8 +98,8 @@ class NotificationManager:
             self,
             user: User,
             category: str,
-            title: str,
-            body: str | None = None,
+            kind: NotificationKind,
+            params: dict | None = None,
             object_type: str | None = None,
             object_id: int | None = None,
             club_id: int | None = None,
@@ -108,8 +112,8 @@ class NotificationManager:
         Args:
             user: User to notify.
             category: Notification category.
-            title: Notification title.
-            body: Optional notification body.
+            kind: Message kind (selects the text).
+            params: Message parameters (club, user, ...).
             object_type: Optional type of the entity the notification references.
             object_id: Optional ID of the entity the notification references.
             club_id: Optional ID of the club the notification is scoped to.
@@ -118,6 +122,9 @@ class NotificationManager:
         Returns:
             Created Notification if an in-app notification was recorded, otherwise None.
         """
+        if user.is_deleted or not user.is_active:
+            # Deleted (in their grace period) and suspended accounts get nothing: no in-app, email or push.
+            return None
         preference = await self.get_effective_preference(user.id, category, club_id)
 
         notification = None
@@ -125,16 +132,21 @@ class NotificationManager:
             notification = await self.create_notification(
                 user_id=user.id,
                 category=category,
-                title=title,
-                body=body,
+                kind=kind,
+                params=params,
                 object_type=object_type,
                 object_id=object_id,
                 club_id=club_id,
                 actor_id=actor_id,
             )
 
-        wants_email = preference is not None and preference.email_enabled and not preference.is_muted
+        # In digest mode email arrives only in the daily/weekly digest, not one by one.
+        wants_email = (
+            preference is not None and preference.email_enabled and not preference.is_muted
+            and preference.digest_frequency == DigestFrequency.none
+        )
         wants_push = preference is not None and preference.push_enabled and not preference.is_muted
+        title, body = render(kind, params)
         if (wants_email or wants_push) and is_quiet_now(to_get_schedule(await self.schedule_repo.get_by_user(user.id))):
             return notification
 
@@ -152,8 +164,8 @@ class NotificationManager:
             self,
             users: list[User],
             category: str,
-            title: str,
-            body: str | None = None,
+            kind: NotificationKind,
+            params: dict | None = None,
             object_type: str | None = None,
             object_id: int | None = None,
             club_id: int | None = None,
@@ -164,15 +176,15 @@ class NotificationManager:
         Args:
             users: Users to notify.
             category: Notification category.
-            title: Notification title.
-            body: Optional notification body.
+            kind: Message kind (selects the text).
+            params: Message parameters (club, user, ...).
             object_type: Optional type of the entity the notification references.
             object_id: Optional ID of the entity the notification references.
             club_id: Optional ID of the club the notification is scoped to.
             actor_id: Optional ID of the user whose action caused the notification.
         """
         for user in users:
-            await self.notify(user, category, title, body, object_type, object_id, club_id, actor_id)
+            await self.notify(user, category, kind, params, object_type, object_id, club_id, actor_id)
 
     async def mark_as_read(
             self,

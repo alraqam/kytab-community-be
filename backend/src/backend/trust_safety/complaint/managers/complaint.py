@@ -30,6 +30,7 @@ from src.backend.trust_safety.complaint.schemas.complaint import CreateComplaint
     WarnComplaintTarget, GetComplaintTarget, GetComplaint
 from src.backend.notifications.managers.notification import NotificationManager
 from src.backend.notifications.schemas.notification import NotificationCategory, NotificationObjectType
+from src.backend.notifications.messages import NotificationKind
 
 TARGET_EXCERPT_LENGTH = 300
 
@@ -171,20 +172,20 @@ class ComplaintManager:
     async def _notify_reporter(
             self,
             complaint: Complaint,
-            notification_title: str,
+            kind: NotificationKind,
     ) -> None:
         """Commits the decision and tells the reporter how their report was handled.
 
         Args:
             complaint: Decided complaint.
-            notification_title: Title of the notification sent to the reporter.
+            kind: Message kind sent to the reporter (reviewed or dismissed).
         """
         await self.session.commit()
         reporter = await self.user_manager.get_user_by_id(complaint.reporter_id)
         await self.notification_manager.notify(
             reporter,
             category=NotificationCategory.general,
-            title=notification_title,
+            kind=kind,
             object_type=NotificationObjectType.complaint,
             object_id=complaint.id,
         )
@@ -209,7 +210,7 @@ class ComplaintManager:
             raise ComplaintStatusError("Complaint status error")
         await self._ensure_can_handle(user, complaint)
         await self._claim(user, complaint, ComplaintStatus.reviewed)
-        await self._notify_reporter(complaint, "Your report has been reviewed")
+        await self._notify_reporter(complaint, NotificationKind.report_reviewed)
 
     async def dismiss_complaint(
             self,
@@ -231,7 +232,7 @@ class ComplaintManager:
             raise ComplaintStatusError("Complaint status error")
         await self._ensure_can_handle(user, complaint)
         await self._claim(user, complaint, ComplaintStatus.dismissed)
-        await self._notify_reporter(complaint, "Your report has been dismissed")
+        await self._notify_reporter(complaint, NotificationKind.report_dismissed)
 
     async def _get_target_user(
             self,
@@ -296,7 +297,7 @@ class ComplaintManager:
             case _:
                 raise InvalidComplaintActionError("Only reviews, comments, and posts support content removal")
 
-        await self._notify_reporter(complaint, "Your report has been reviewed")
+        await self._notify_reporter(complaint, NotificationKind.report_reviewed)
 
     async def warn_complaint_target(
             self,
@@ -325,12 +326,12 @@ class ComplaintManager:
         await self.notification_manager.notify(
             target,
             category=NotificationCategory.general,
-            title="You received a moderation warning",
-            body=request.message,
+            kind=NotificationKind.moderation_warning,
+            params={"message": request.message},
             object_type=NotificationObjectType.complaint,
             object_id=complaint.id,
         )
-        await self._notify_reporter(complaint, "Your report has been reviewed")
+        await self._notify_reporter(complaint, NotificationKind.report_reviewed)
 
     async def suspend_complaint_target(
             self,
@@ -357,7 +358,7 @@ class ComplaintManager:
         ensure_can_moderate_user(user, target)
         await self._claim(user, complaint, ComplaintStatus.reviewed)
         await self.user_manager.update_user_activity(target, UpdateUserActivity(is_active=False))
-        await self._notify_reporter(complaint, "Your report has been reviewed")
+        await self._notify_reporter(complaint, NotificationKind.report_reviewed)
 
     async def ban_complaint_target(
             self,
@@ -385,7 +386,7 @@ class ComplaintManager:
         await self._claim(user, complaint, ComplaintStatus.reviewed)
         await self.user_manager.update_user_activity(target, UpdateUserActivity(is_active=False))
         await self.user_manager.delete_user(target)
-        await self._notify_reporter(complaint, "Your report has been reviewed")
+        await self._notify_reporter(complaint, NotificationKind.report_reviewed)
 
     async def get_club_complaints(
             self,
