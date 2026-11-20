@@ -205,20 +205,20 @@ async def can_view_club(
 
 async def can_preview_club(
         club: Club,
-        user: User,
+        user: User | None,
         session: AsyncSession,
 ) -> bool:
     """Verifies that the user may see a club's pre-join preview (FR-CLB-04).
 
     - Members, admins, and the club's assigned platform moderator may always preview.
     - Archived clubs are hidden from everyone else.
-    - Public and Private clubs are listed in the directory, so any signed-in user may preview them.
+    - Public and Private clubs are listed in the directory, so anyone may preview them, guests included.
     - Secret clubs may only be previewed by users holding a pending, unexpired invitation;
       for anyone else the club is indistinguishable from not existing.
 
     Args:
         club: Club instance with members relationship loaded.
-        user: User requesting the preview.
+        user: User requesting the preview, or None for a guest.
         session: Async SQLAlchemy session used to look up invitations.
 
     Returns:
@@ -227,12 +227,14 @@ async def can_preview_club(
     Raises:
         ClubAccessDeniedError: When the user may not preview the club.
     """
-    if has_staff_club_access(club, user) or get_user_role_in_club(club, user.id) is not None:
+    if user is not None and (has_staff_club_access(club, user) or get_user_role_in_club(club, user.id) is not None):
         return True
     if club.is_archived:
         raise ClubAccessDeniedError("Club not found")
     if club.club_type != ClubTypes.secret:
         return True
+    if user is None:
+        raise ClubAccessDeniedError("Club not found")
 
     invitations = await ClubInvitationRepository(session).get_pending_invitation(club.id, user.id)
     now = datetime.now()

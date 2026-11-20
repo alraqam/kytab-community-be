@@ -201,3 +201,12 @@ export function formatDayLabel(input: DateInput, now: DateInput = new Date()): s
 export function daysUntil(input: DateInput, now: DateInput = new Date()): number {
   return Math.ceil((toDate(input).getTime() - toDate(now).getTime()) / 86_400_000);
 }
+
+/**
+ * True when a row was changed after it was created. The backend fills `updated_at`
+ * on insert too (a microsecond after `created_at`), so small gaps do not count.
+ */
+export function wasEdited(createdAt: string | null | undefined, updatedAt: string | null | undefined): boolean {
+  if (!createdAt || !updatedAt) return false;
+  return toDate(updatedAt).getTime() - toDate(createdAt).getTime() > 60_000;
+}

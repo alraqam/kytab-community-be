@@ -16,7 +16,7 @@ from src.backend.identity.profile.exceptions.profile import ProfileNotFoundError
 from src.backend.identity.profile.models.profile import Profile
 from src.backend.identity.profile.repository.profile import ProfileRepository
 from src.backend.identity.profile.schemas.profile import CreateProfile, ProfileVisibilityEnum, \
-    UpdateProfile, UpdateProfileVisibility, GetUserHandle
+    UpdateProfile, UpdateProfileVisibility, GetUserHandle, GetPersonName
 from src.backend.identity.users.exceptions.user import UserNotFoundError
 from src.backend.identity.users.repository.user import UserRepository
 
@@ -51,6 +51,32 @@ class ProfileManager:
         """
         profile = await self.profile_repo.create(request.user_id, request.fullname)
         return profile
+
+    async def get_names(
+            self,
+            user_ids: list[int],
+    ) -> list[GetPersonName]:
+        """Returns display names and avatars for several users.
+
+        Names and avatars are shown next to posts, members and reviews, so they are
+        visible to everyone; the rest of the profile keeps its visibility rules.
+
+        Args:
+            user_ids: IDs of the users to look up (duplicates are ignored).
+
+        Returns:
+            One GetPersonName per user that has a profile.
+        """
+        profiles = await self.profile_repo.get_profiles_by_users(sorted(set(user_ids)))
+        return [
+            GetPersonName(
+                user_id=p.user_id,
+                username=p.username,
+                fullname=p.fullname,
+                avatar=self.storage.presigned_url(p.avatar),
+            )
+            for p in profiles
+        ]
 
     async def get_profile_by_user(
             self,

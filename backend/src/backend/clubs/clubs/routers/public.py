@@ -4,8 +4,7 @@ from fastapi_utils.cbv import cbv
 from src.backend.clubs.clubs.dependencies.club import get_club_manager, get_club_or_404
 from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.clubs.clubs.models.club import Club
-from src.backend.clubs.clubs.schemas.club import GetClub, CreateClub, UpdateClub, ManageClubModerators, to_get_club, \
-    GetClubPreview
+from src.backend.clubs.clubs.schemas.club import GetClub, CreateClub, UpdateClub, ManageClubModerators, to_get_club
 from src.backend.core.dependencies import get_storage_service
 from src.backend.core.storage import StorageService
 from src.backend.identity.auth.dependencies.auth import get_current_user
@@ -102,22 +101,3 @@ class ClubRouter:
             user=self.user,
             request=request
         )
-
-    @router.get(
-        "/{club_id}/preview",
-        summary="getting club preview",
-        response_model=GetClubPreview,
-        tags=["club"],
-        status_code=status.HTTP_200_OK,
-        responses=error_responses(401, 404),
-    )
-    async def get_club_preview(
-            self,
-            club: Club = Depends(get_club_or_404),
-    ):
-        """Returns a club's pre-join preview: name, description, member count, and current book(s).
-
-        Public and Private clubs can be previewed by any signed-in user; Secret clubs only
-        by invited users, members, and platform staff.
-        """
-        return await self.manager.get_club_preview(self.user, club)

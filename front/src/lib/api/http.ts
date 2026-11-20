@@ -141,5 +141,17 @@ export async function request<T>(path: string, opts: RequestOptions = {}, retrie
   if (blob) return (await res.blob()) as T;
 
   const text = await res.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  return (text ? JSON.parse(text, utcReviver) : undefined) as T;
+}
+
+/** "2026-11-24T15:00:00" (no offset). Date-only values like "2026-10-27" do not match. */
+const NAIVE_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+
+/**
+ * Some backend columns (session deadline, poll closes_at, invite expires_at, post edited_at…)
+ * are stored as UTC without a time zone and come back without an offset; `new Date()` would
+ * read them as local time. Mark them as UTC.
+ */
+function utcReviver(_key: string, value: unknown): unknown {
+  return typeof value === "string" && NAIVE_DATETIME.test(value) ? `${value}Z` : value;
 }

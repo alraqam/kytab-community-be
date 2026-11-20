@@ -198,6 +198,26 @@ async def test_reading_period_work_title_resolves_through_shelf_item(db_session,
     assert (await reload(db_session, ReadingPeriod, period.id)).work_title == "O'tkan kunlar"
 
 
+async def test_reading_period_work_title_is_per_period_when_several_exist(db_session, user, other_user):
+    """Regression: the subquery once ignored the row, so a second period anywhere broke every load."""
+    periods = {}
+    for owner, title in [(user, "O'tkan kunlar"), (other_user, "Solaris"), (user, "Sarob")]:
+        work = await factories.make_work(db_session, title=title)
+        shelf = await db_session.scalar(select(Shelf).where(Shelf.user_id == owner.id, Shelf.name == "read"))
+        item = ShelfItem(shelf_id=shelf.id, work_id=work.id)
+        db_session.add(item)
+        await db_session.flush()
+        period = ReadingPeriod(shelf_item_id=item.id, started_at=datetime(2026, 1, 1))
+        db_session.add(period)
+        await db_session.flush()
+        periods[title] = period.id
+
+    for title, pk in periods.items():
+        assert (await reload(db_session, ReadingPeriod, pk)).work_title == title
+    listed = (await db_session.scalars(select(ReadingPeriod).execution_options(populate_existing=True))).all()
+    assert {p.work_title for p in listed} >= set(periods)
+
+
 # --------------------------------------------------------------------------- #
 # Timestamps are timezone-aware
 # --------------------------------------------------------------------------- #

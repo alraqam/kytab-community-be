@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Input, Modal } from "@/components/ui";
 
-/** Accepts a full invite URL (…/davra/t/8KQ2-MX4P) or just the code. */
+/** Accepts a full invite URL (…/davra/t/8Erd_Ebm) or just the code. Codes are case-sensitive. */
 export function parseInviteCode(input: string): string | null {
   const text = input.trim();
-  const fromUrl = text.match(/\/davra\/t\/([A-Za-z0-9-]+)/);
-  const code = (fromUrl?.[1] ?? text).toUpperCase();
-  return /^[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(code) ? (code.includes("-") ? code : `${code.slice(0, 4)}-${code.slice(4)}`) : null;
+  const fromUrl = text.match(/\/davra\/t\/([A-Za-z0-9_-]+)/);
+  const code = fromUrl?.[1] ?? text;
+  return /^[A-Za-z0-9_-]{6,32}$/.test(code) ? code : null;
 }
 
 /** "Taklif havolam bor": paste a link to a secret or closed club. */

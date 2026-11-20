@@ -254,12 +254,14 @@ function DiscussionsPreview({ cards }: { cards: React.ReactNode[] }) {
   );
 
   const all = list.data ?? [];
+  const mine = all.filter((s) => (mineId ? s.thread.milestone_id === mineId : s.open && !s.thread.is_general));
   const filtered =
     scope === "general"
       ? all.filter((s) => s.thread.is_general)
       : scope === "mine"
-        ? // My stage first, then a locked teaser of what is ahead.
-          [...all.filter((s) => (mineId ? s.thread.milestone_id === mineId : s.open && !s.thread.is_general)), ...all.filter((s) => !s.open).slice(0, 1)]
+        ? // My stage first, then a locked teaser of what is ahead. Right after a progress change the
+          // list can still be the old one, so a thread of my new stage may also look locked: skip it.
+          [...mine, ...all.filter((s) => !s.open && !mine.includes(s)).slice(0, 1)]
         : all;
   const shown = filtered.slice(0, 3);
 

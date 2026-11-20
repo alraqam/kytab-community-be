@@ -18,7 +18,7 @@ from src.backend.identity.auth.routers.auth import router as auth_router
 from src.backend.identity.auth.routers.session import router as session_router
 from src.backend.identity.auth.routers.two_factor import router as two_factor_router
 from src.backend.identity.users.routers.user import router as user_router
-from src.backend.identity.profile.routers.profile import router as profile_router
+from src.backend.identity.profile.routers.profile import router as profile_router, names_router as profile_names_router
 from src.backend.identity.blocked_users.routers.blocked_user import router as blocked_users_router
 from src.backend.identity.follow.routers.follow import router as follow_router
 from src.backend.identity.analytics.routers.public import router as user_analytics_router
@@ -153,6 +153,7 @@ api_v1_router.include_router(auth_router)
 api_v1_router.include_router(session_router)
 api_v1_router.include_router(two_factor_router)
 api_v1_router.include_router(user_router)
+api_v1_router.include_router(profile_names_router)
 api_v1_router.include_router(profile_router)
 api_v1_router.include_router(blocked_users_router)
 api_v1_router.include_router(follow_router)

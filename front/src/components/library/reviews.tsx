@@ -11,7 +11,7 @@ import { useQuery } from "@/lib/api/use-query";
 import { loginUrl } from "@/lib/auth/redirect";
 import { useSession } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
-import { formatNumber, formatRelative } from "@/lib/format";
+import { formatNumber, formatRelative, wasEdited } from "@/lib/format";
 import { libraryErrorMessage } from "@/lib/library/errors";
 import { formatRating } from "@/lib/library/labels";
 import { paths } from "@/lib/social/paths";
@@ -185,7 +185,7 @@ function ReviewItem({
             {review.rating != null && <Stars value={review.rating} size="sm" />}
             <span className="text-[0.8125rem] text-muted">
               {formatRelative(review.created_at)}
-              {review.updated_at && " · tahrirlangan"}
+              {wasEdited(review.created_at, review.updated_at) && " · tahrirlangan"}
             </span>
             {mine && (
               <DropdownMenu
@@ -371,7 +371,7 @@ function CommentItem({
   const [draft, setDraft] = useState(c.text);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const edited = c.updated_at && c.updated_at !== c.created_at;
+  const edited = wasEdited(c.created_at, c.updated_at);
 
   async function save() {
     const t = draft.trim();

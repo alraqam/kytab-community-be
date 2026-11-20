@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Check, ChevronRight, ExternalLink, FileUp, Heart, Link2, Lock, LogOut, MessageCircle, MessageSquare, MoreHorizontal, Pencil, Settings, UserPlus, UserRoundX, Users } from "lucide-react";
+import { Ban, Check, ChevronRight, ExternalLink, FileUp, Heart, Link2, Lock, LogIn, LogOut, MessageCircle, MessageSquare, MoreHorizontal, Pencil, Settings, UserPlus, UserRoundX, Users } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Container, PageShell } from "@/components/layout";
@@ -26,6 +26,7 @@ import {
 import { api, ApiError } from "@/lib/api";
 import type { FollowState, GetProfile, MemberRole, ProfileActivity, ProfileOverview, ProfileStats, ReviewView } from "@/lib/api/types";
 import { useQuery } from "@/lib/api/use-query";
+import { loginUrl } from "@/lib/auth/redirect";
 import { useSession } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { formatRelative, getParts } from "@/lib/format";
@@ -56,7 +57,25 @@ function accessOf(error: Error | null): Access | null {
 
 /** 19 Profil (K-Profile): own and other people's, without location. `handle` = username or id. */
 export function ProfilePage({ handle }: { handle: string }) {
-  const resolved = useQuery(() => api.social.resolveUser(decodeURIComponent(handle)), [handle]);
+  const { status } = useSession();
+  const guest = status === "guest";
+  // Profiles are for signed-in readers: guests are asked to sign in instead of seeing an error.
+  const resolved = useQuery(() => (guest || status === "loading" ? Promise.resolve(undefined) : api.social.resolveUser(decodeURIComponent(handle))), [handle, status]);
+
+  if (guest) {
+    return (
+      <PageShell>
+        <Container className="py-16">
+          <EmptyState
+            icon={<LogIn />}
+            title="Profilni ko'rish uchun kiring"
+            description="Kitobxonlarning javonlari, klublari va fikrlari akkauntga kirganlarga ko'rinadi."
+            action={<ButtonLink href={loginUrl(`/profil/${handle}`)}>Kirish</ButtonLink>}
+          />
+        </Container>
+      </PageShell>
+    );
+  }
 
   if (resolved.error instanceof ApiError && resolved.error.status === 404) {
     return (

@@ -2,10 +2,13 @@ from fastapi import APIRouter, Depends, Query, status
 from fastapi_filter import FilterDepends
 from fastapi_utils.cbv import cbv
 
-from src.backend.clubs.clubs.dependencies.club import get_club_discovery_manager
+from src.backend.clubs.clubs.dependencies.club import get_club_discovery_manager, get_club_manager, get_club_or_404
 from src.backend.clubs.clubs.filters.club import ClubDiscoveryFilter, ClubPublicFilter
+from src.backend.clubs.clubs.managers.club import ClubManager
 from src.backend.clubs.clubs.managers.discovery import ClubDiscoveryManager
-from src.backend.clubs.clubs.schemas.club import GetClubDiscovery, GetBookReadingInClubs, GetClub
+from src.backend.clubs.clubs.models.club import Club
+from src.backend.clubs.clubs.schemas.club import GetClubDiscovery, GetBookReadingInClubs, GetClub, GetClubPreview
+from src.backend.core.responses import error_responses
 from src.backend.identity.auth.dependencies.auth import get_current_user_or_none
 from src.backend.identity.auth.models.auth import User
 
@@ -62,3 +65,23 @@ class ClubDiscoveryRouter:
     ):
         """Lists non-secret, non-archived clubs, optionally filtered and sorted."""
         return await self.manager.get_clubs_list(filters)
+
+    @router.get(
+        "/{club_id}/preview",
+        summary="getting club preview",
+        response_model=GetClubPreview,
+        tags=["club"],
+        status_code=status.HTTP_200_OK,
+        responses=error_responses(404),
+    )
+    async def get_club_preview(
+            self,
+            club: Club = Depends(get_club_or_404),
+            club_manager: ClubManager = Depends(get_club_manager),
+    ):
+        """Returns a club's pre-join preview: name, description, member count, and current book(s).
+
+        Public and Private clubs can be previewed by anyone, guests included; Secret clubs only
+        by invited users, members, and platform staff.
+        """
+        return await club_manager.get_club_preview(self.user, club)

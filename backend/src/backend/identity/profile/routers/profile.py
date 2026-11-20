@@ -1,14 +1,14 @@
-from fastapi import APIRouter, Depends, File, UploadFile, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from fastapi_utils.cbv import cbv
 
 from src.backend.core.dependencies import get_storage_service
 from src.backend.core.storage import StorageService
-from src.backend.identity.auth.dependencies.auth import get_current_user
+from src.backend.identity.auth.dependencies.auth import get_current_user, get_current_user_or_none
 from src.backend.identity.auth.models.auth import User
 from src.backend.identity.profile.dependencies.profile import get_profile_manager
 from src.backend.identity.profile.managers.profile import ProfileManager
 from src.backend.identity.profile.schemas.profile import UpdateProfile, UpdateProfileVisibility, GetProfile, to_get_profile, \
-    GetUserHandle
+    GetUserHandle, GetPersonName
 from src.backend.identity.users.dependencies.user import get_user_or_404
 from src.backend.core.responses import error_responses
 
@@ -16,6 +16,36 @@ router = APIRouter(
     prefix="/profile",
     tags=["profile"]
 )
+
+names_router = APIRouter(
+    prefix="/profile",
+    tags=["profile"]
+)
+
+
+@cbv(names_router)
+class ProfileNamesRouter:
+    """Names and avatars for lists (posts, members, reviews); open to guests.
+
+    Has its own router, included before the profile router, so "/names" is matched before "/{user_id}".
+    """
+
+    manager: ProfileManager = Depends(get_profile_manager)
+    user: User | None = Depends(get_current_user_or_none)
+
+    @names_router.get(
+        "/names",
+        summary="getting display names and avatars of several users",
+        response_model=list[GetPersonName],
+        status_code=status.HTTP_200_OK,
+    )
+    async def get_names(
+            self,
+            ids: list[int] = Query(..., min_length=1, max_length=100),
+    ):
+        """Returns full names and avatars whatever the profile visibility; other profile fields stay private."""
+        return await self.manager.get_names(ids)
+
 
 @cbv(router)
 class ProfileRouter:

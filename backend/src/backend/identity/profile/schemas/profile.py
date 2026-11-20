@@ -46,6 +46,14 @@ class GetProfile(BaseModel):
     visibility: str
     created_at: datetime
 
+class GetPersonName(BaseModel):
+    """A user's display name and avatar, visible to everyone whatever the profile visibility."""
+
+    user_id: int
+    username: str | None = None
+    fullname: str | None = None
+    avatar: str | None = None
+
 class GetUserHandle(BaseModel):
     """A user's ID for a username, used to open profiles by username."""
 

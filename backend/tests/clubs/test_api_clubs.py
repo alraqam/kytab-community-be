@@ -340,6 +340,33 @@ async def test_archived_club_preview_hidden_from_outsider(client, db_session, cl
     assert response.status_code == 404
 
 
+@pytest.mark.parametrize("club_type", ["public", "private"])
+async def test_listed_club_preview_open_to_guests(client, db_session, club_type):
+    setup = await factories.make_club_setup(db_session, club_type=club_type)
+
+    response = await client.get(f"{API}/clubs/{setup.club.id}/preview")
+
+    assert response.status_code == 200
+    assert response.json()["name"] == setup.club.name
+
+
+async def test_secret_club_preview_hidden_from_guests(client, db_session):
+    setup = await factories.make_club_setup(db_session, club_type="secret")
+
+    response = await client.get(f"{API}/clubs/{setup.club.id}/preview")
+
+    assert response.status_code == 404
+
+
+async def test_archived_club_preview_hidden_from_guests(client, db_session, club_setup):
+    club_setup.club.is_archived = True
+    await db_session.flush()
+
+    response = await client.get(f"{API}/clubs/{club_setup.club.id}/preview")
+
+    assert response.status_code == 404
+
+
 # --------------------------------------------------------------------------- #
 # Directory (open to guests) and book pages
 # --------------------------------------------------------------------------- #

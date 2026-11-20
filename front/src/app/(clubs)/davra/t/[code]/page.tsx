@@ -9,7 +9,7 @@ export default function Page({ params }: PageProps<"/davra/t/[code]">) {
   return (
     <Suspense fallback={<FullPageSpinner />}>
       {params.then(({ code }) => (
-        <InviteLanding code={decodeURIComponent(code).toUpperCase()} />
+        <InviteLanding code={decodeURIComponent(code)} />
       ))}
     </Suspense>
   );

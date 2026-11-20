@@ -23,7 +23,8 @@ services:
 
   redis:
     image: redis:7.2-alpine
-    container_name: redis
+    # Not "redis": that name is often taken by other projects' containers.
+    container_name: bookclub-redis
     command: redis-server --requirepass ${REDIS_PASSWORD}
     ports:
       - "127.0.0.1:6379:6379"
@@ -127,6 +128,9 @@ services:
     ports:
       - "8000:8000"
     env_file: ./backend/.env
+    # Source mounted so --reload picks up backend changes without a rebuild.
+    volumes:
+      - ./backend:/app
     depends_on:
       postgres:
         condition: service_healthy
@@ -168,6 +172,28 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    restart: unless-stopped
+
+  front:
+    build:
+      context: ./front
+      dockerfile: Dockerfile
+    container_name: front
+    ports:
+      - "3000:3000"
+    environment:
+      # The browser calls the API, so this is the host's address, not the docker network's.
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+      # true = mock data in the browser; NEXT_PUBLIC_USE_MOCKS=false docker compose up front = real backend.
+      NEXT_PUBLIC_USE_MOCKS: ${NEXT_PUBLIC_USE_MOCKS:-true}
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./front:/app
+      # Keep the container's own (Linux) node_modules and build cache.
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - api
     restart: unless-stopped
 
   flower:

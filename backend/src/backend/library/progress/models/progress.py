@@ -36,8 +36,9 @@ ProgressLog.username = column_property(
 
 ReadingPeriod.work_title = column_property(
     select(Work.canonical_title)
-    .where(Work.id == select(ShelfItem.work_id).where(ShelfItem.id == ReadingPeriod.shelf_item_id).scalar_subquery())
-    .correlate_except(Work)
+    .join(ShelfItem, ShelfItem.work_id == Work.id)
+    .where(ShelfItem.id == ReadingPeriod.shelf_item_id)
+    .correlate_except(Work, ShelfItem)
     .scalar_subquery()
 )
 

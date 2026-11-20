@@ -18,7 +18,7 @@ export interface CatalogState {
   page: number;
 }
 
-export const CATALOG_PAGE_SIZE = 6;
+export const CATALOG_PAGE_SIZE = 12;
 const SIZES: ClubSizeFilter[] = ["any", "lt20", "20to100", "gt100"];
 const SORTS: ClubSort[] = ["popular", "newest", "most_active"];
 

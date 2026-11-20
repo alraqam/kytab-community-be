@@ -2,13 +2,12 @@
 
 import { Lock, LockKeyhole, Pin } from "lucide-react";
 import Link from "next/link";
-import { AvatarStack, Tag } from "@/components/ui";
+import { Avatar, AvatarStack, Tag } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { usePeople } from "@/lib/clubs/people";
 import { previewOf, type ThreadSummary } from "@/lib/clubs/threads";
 import { formatRelative } from "@/lib/format";
 import { plainText } from "./markup";
-import { UserAvatar } from "@/components/social/user-avatar";
 
 /** Stage tag: "2-bosqich", "Umumiy", "3-bosqich · oldinda". */
 export function StageTag({ summary, className }: { summary: Pick<ThreadSummary, "milestone" | "open">; className?: string }) {
@@ -49,8 +48,9 @@ export function ThreadCard({ summary, clubId, variant = "row" }: ThreadCardProps
   // Rendered from fetched data only (after mount), so reading the clock is safe.
   const when = formatRelative(summary.lastActivity);
 
+  // A plain avatar: the whole card is already a link, and links cannot nest.
   const lead = open ? (
-    <UserAvatar userId={thread.created_by_id} username={thread.created_by_username} name={author} size="md" />
+    <Avatar name={author} size="md" />
   ) : (
     <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-muted text-muted" aria-hidden>
       <LockKeyhole className="size-4" />

@@ -299,13 +299,13 @@ class ClubManager:
 
     async def get_club_preview(
             self,
-            user: User,
+            user: User | None,
             club: Club,
     ) -> GetClubPreview:
         """Builds the pre-join preview of a club: name, description, member count, and current book(s).
 
         Args:
-            user: User requesting the preview.
+            user: User requesting the preview, or None for a guest.
             club: Club to preview.
 
         Returns:

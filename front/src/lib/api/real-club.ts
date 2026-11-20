@@ -25,7 +25,6 @@ import type {
   GetPollVote,
   GetPost,
   GetPostReaction,
-  GetProfile,
   GetReadingSession,
   GetThread,
   GetVotingPoll,
@@ -250,16 +249,17 @@ export const realClubAdmin: ClubAdminApi = {
   moderationSummary: (clubId) => request<ClubModerationSummary>(`/clubs/${clubId}/analytics/moderation`),
   async people(userIds) {
     const missing = [...new Set(userIds)].filter((id) => !profileCache.has(id));
-    await Promise.all(
-      missing.map(async (id) => {
-        try {
-          const p = await request<GetProfile>(`/profile/${id}`);
-          profileCache.set(id, { user_id: id, username: p.username ?? null, fullname: p.fullname ?? null, avatar: p.avatar ?? null });
-        } catch {
-          profileCache.set(id, { user_id: id, username: null, fullname: null, avatar: null });
-        }
-      }),
-    );
+    // Names and avatars are public whatever the profile visibility; up to 100 ids per call.
+    for (let i = 0; i < missing.length; i += 100) {
+      const chunk = missing.slice(i, i + 100);
+      const query = new URLSearchParams(chunk.map((id) => ["ids", String(id)]));
+      try {
+        for (const p of await request<PersonName[]>(`/profile/names?${query}`)) profileCache.set(p.user_id, p);
+      } catch {
+        /* names stay as usernames */
+      }
+      for (const id of chunk) if (!profileCache.has(id)) profileCache.set(id, { user_id: id, username: null, fullname: null, avatar: null });
+    }
     return [...new Set(userIds)].map((id) => profileCache.get(id)!);
   },
 };

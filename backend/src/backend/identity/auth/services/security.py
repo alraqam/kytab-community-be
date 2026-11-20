@@ -84,7 +84,7 @@ class TokenService:
                 key=settings.TOKEN_SECRET_KEY
             )
         except JWTError:
-            raise InvalidTokenError("Неверные учетные данные")
+            raise InvalidTokenError("Invalid credentials")
         return payload
 
 

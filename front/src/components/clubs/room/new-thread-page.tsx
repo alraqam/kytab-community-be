@@ -46,7 +46,9 @@ function NewThreadForm() {
     return GENERAL;
   })();
 
-  const [stage, setStage] = useState(defaultStage);
+  // Until the user picks one, follow the default: room data may arrive after the first render.
+  const [picked, setStage] = useState<string | null>(null);
+  const stage = picked ?? defaultStage;
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [spoiler, setSpoiler] = useState(false);

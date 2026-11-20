@@ -2,7 +2,7 @@
  * `api.library` over the FastAPI backend. Screens get view models, so this
  * file joins several endpoints per call.
  */
-import { localDay, starBucket } from "@/lib/library/catalog";
+import { starBucket } from "@/lib/library/catalog";
 import { STATUS_ORDER } from "@/lib/library/labels";
 import { ApiError, request, tokens } from "./http";
 import type { LibraryApi } from "./library-contract";
@@ -405,9 +405,8 @@ export const realLibraryApi: LibraryApi = {
         p = await realLibraryApi.progress.current(workId);
       }
       if (!p) throw new ApiError(409, "Reading period could not be started");
-      const todayLog = p.logs.find((l) => l.log_date === localDay());
-      const before = p.pages_read - (todayLog?.pages_read ?? 0);
-      // The backend stores pages read per day; today's log is replaced.
+      // The backend keeps one log per day and adds new pages to it, so send only the pages since the last mark.
+      const before = p.pages_read;
       const pages = Math.min(page, p.total_pages ?? page) - before;
       if (pages <= 0) throw new ApiError(422, "pages must be greater than 0");
       await request(`/shelf/${p.shelf_id}/item/${p.shelf_item_id}/period/${p.period.id}/progress/`, {

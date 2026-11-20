@@ -85,6 +85,36 @@ async def test_soft_deleted_account_profile_is_hidden(client, db_session, user, 
     assert by_name.status_code == 404
 
 
+@pytest.mark.parametrize("visibility", ["public", "followers_only", "private"])
+async def test_names_are_visible_whatever_the_profile_visibility(client, db_session, user, other_user, visibility):
+    await set_visibility(db_session, other_user, visibility)
+
+    response = await client.get(f"{API}/profile/names", params={"ids": [other_user.id, user.id]})
+
+    assert response.status_code == 200
+    by_id = {row["user_id"]: row for row in response.json()}
+    assert set(by_id) == {user.id, other_user.id}
+    assert by_id[other_user.id]["username"] == other_user.username
+    assert by_id[other_user.id]["fullname"]
+    assert set(by_id[other_user.id]) == {"user_id", "username", "fullname", "avatar"}
+
+
+async def test_names_skip_unknown_and_deleted_accounts(client, db_session, user, other_user):
+    other_user.is_deleted = True
+    other_user.deleted_at = datetime.now(timezone.utc)
+    await db_session.flush()
+
+    response = await client.get(f"{API}/profile/names", params={"ids": [user.id, other_user.id, 999999]}, headers=headers(user))
+
+    assert [row["user_id"] for row in response.json()] == [user.id]
+
+
+async def test_names_need_at_least_one_id(client):
+    response = await client.get(f"{API}/profile/names")
+
+    assert response.status_code == 422
+
+
 async def test_profile_by_username_ignores_at_sign_and_case(client, user, other_user):
     response = await client.get(f"{API}/profile/username/@{other_user.username.upper()}", headers=headers(user))
 

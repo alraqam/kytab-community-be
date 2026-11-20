@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.backend.identity.auth.models.auth import User
 from src.backend.identity.profile.models.profile import Profile
 from src.backend.identity.profile.schemas.profile import ProfileVisibilityEnum
 
@@ -52,6 +53,29 @@ class ProfileRepository:
         result = await self.session.execute(stmt)
         profile = result.scalar_one_or_none()
         return profile
+
+    async def get_profiles_by_users(
+            self,
+            user_ids: list[int],
+    ) -> list[Profile]:
+        """Fetches the profiles of several users at once.
+
+        Args:
+            user_ids: IDs of the users whose profiles to fetch.
+
+        Returns:
+            Profiles found, in no particular order (users without a profile and
+            accounts pending deletion are skipped).
+        """
+        if not user_ids:
+            return []
+        stmt = (
+            select(Profile)
+            .join(User, User.id == Profile.user_id)
+            .where(Profile.user_id.in_(user_ids), User.is_deleted.is_(False))
+        )
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())
 
     async def update_avatar(
             self,
