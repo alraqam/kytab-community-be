@@ -84,6 +84,8 @@ export interface BookListParams {
   sort?: BookSort;
   page?: number;
   size?: number;
+  /** "Boshqa kitoblarni izlash": also bring the next Open Library results for `q`. */
+  more?: boolean;
 }
 
 /** Average, number of ratings and how many of each star (index 0 = 1★ … 4 = 5★). */
@@ -104,6 +106,8 @@ export interface BookListResult {
   page: number;
   total_items: number;
   has_next_page: boolean;
+  /** A search that Open Library can still add books to ("Boshqa kitoblarni izlash"). */
+  can_search_more: boolean;
 }
 
 export interface BookDetail {

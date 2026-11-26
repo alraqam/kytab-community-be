@@ -1,5 +1,6 @@
 from sqlalchemy import Column, String, Text, Integer, Boolean, BigInteger, ForeignKey, UniqueConstraint, and_, select, \
     Index, text
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import column_property, relationship
 
 from src.backend.core.models import IntIdMixin, TimeActionMixin, Base
@@ -13,6 +14,12 @@ class Work(Base, IntIdMixin, TimeActionMixin):
     canonical_title = Column(String(512), nullable=False)
     description = Column(Text, nullable=True)
     primary_language = Column(String(100), nullable=True)
+    # Readers on Open Library (its readinglog_count), saved when a search imports or meets the book.
+    # Ranks well-known books first while our own ratings and shelves are still few.
+    external_popularity = Column(Integer, nullable=False, default=0, server_default="0")
+    # Languages the book is published in (ISO 639-1 where one exists, e.g. "uz", "ru", "en"), from Open
+    # Library's editions. Search ranks Uzbek, then Russian, then English books first.
+    languages = Column(ARRAY(String(10)), nullable=True)
 
     authors = relationship("Author", secondary="work_author", order_by="WorkAuthor.order", lazy="selectin", viewonly=True)
     genres = relationship("Genre", secondary="work_genre", lazy="selectin", viewonly=True)
@@ -39,6 +46,7 @@ class Edition(Base, IntIdMixin, TimeActionMixin):
     __table_args__ = (
         # At most one primary edition per work (Work.cover_url reads it as a scalar).
         Index("uq_edition_primary_per_work", "work_id", unique=True, postgresql_where=text("is_primary")),
+        Index("ix_editions_isbn", "isbn"),
     )
 
 Work.cover_url = column_property(

@@ -235,6 +235,7 @@ REDIS_TARGETS = [
     "src.backend.core.rate_limit.redis_client",
     "src.backend.identity.auth.services.oauth.redis_client",
     "src.backend.identity.auth.managers.two_factor.redis_client",
+    "src.backend.catalog.books.services.external_catalog.redis_client",
 ]
 
 

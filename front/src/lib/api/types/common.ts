@@ -28,3 +28,8 @@ export interface PageResult<T> {
   total_pages: number;
   has_next_page: boolean;
 }
+
+/** BookSearchPage: a page of /books/ results plus whether `more=true` can still bring Open Library books. */
+export interface BookSearchPage<T> extends PageResult<T> {
+  can_search_more: boolean;
+}

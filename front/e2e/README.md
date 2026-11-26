@@ -50,6 +50,7 @@ The tests use the installed Google Chrome. To use Playwright's own browser inste
 | `clubs.spec.ts` | join, spoiler gate, progress, reply, reaction, stage thread, RSVP, vote, join request, invite link, create wizard |
 | `social.spec.ts` | follow, followers-only request and approval, guest profile prompt, public names |
 | `staff.spec.ts` | complaint → admin dismiss, book submission → librarian approve |
+| `catalog.spec.ts` | search, then "Boshqa kitoblarni izlash" brings the next Open Library books (needs internet) |
 
 Settings for other setups: `E2E_BASE_URL` (front, default `http://localhost:3000`), `E2E_API_URL`
-(default `http://localhost:8000/api/v1`), `E2E_PG_CONTAINER` (default `postgres-db`).
+(default `http://localhost:8000/api/v1`), `E2E_PG_CONTAINER` (default `postgres-db`), `E2E_REDIS_CONTAINER` (default `bookclub-redis`).

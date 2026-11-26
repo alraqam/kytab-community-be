@@ -45,6 +45,8 @@ import { hydrateCatalog } from "./catalog-store";
 import { seedAuthors, seedSeries, seedUsers, seedWorks } from "./seed";
 
 const KEY = "kd.mock.library.v1";
+/** Queries "Boshqa kitoblarni izlash" was pressed for (mock Open Library has nothing more). */
+const searchedMore = new Set<string>();
 const LATENCY_MS = 180;
 
 let cache: LibraryState | null = null;
@@ -357,14 +359,18 @@ function readCount(s: LibraryState, uid: number, year: number): number {
 
 export const mockLibraryApi: LibraryApi = {
   books: {
-    list({ q, genre, sort = "popular", page = 1, size = 10 }) {
+    list({ q, genre, sort = "popular", page = 1, size = 10, more = false }) {
       const works = seedWorks.filter((w) => (!q || bookMatches(w, q)) && (!genre || w.genres.some((g) => g.slug === genre)));
       const items = sortBooks(works.map(listItem), sort, shelvedBase);
+      // No Open Library in mocks: "search more" is offered once per query and finds nothing new.
+      const term = q?.trim().toLowerCase() ?? "";
+      if (term && more) searchedMore.add(term);
       return reply({
         items: items.slice((page - 1) * size, page * size),
         page,
         total_items: items.length,
         has_next_page: page * size < items.length,
+        can_search_more: term.length >= 2 && !genre && !searchedMore.has(term),
       });
     },
     get(workId) {

@@ -26,6 +26,18 @@ Full requirements: [docs/srs-bookclub-platform-v0.1.md](docs/srs-bookclub-platfo
 
 Create a `.env` at the repo root (used by `docker-compose.yml`) and a `backend/.env` (used by the API/worker/beat containers).
 
+Default admin: set these in `backend/.env` and the API creates the account when it starts
+(`backend/scripts/create_default_admin.py`; nothing happens while they are unset):
+
+```env
+DEFAULT_ADMIN_USERNAME=...
+DEFAULT_ADMIN_PASSWORD=...        # sign-up rules: 8+ characters, etc.
+# DEFAULT_ADMIN_EMAIL=...         # optional, defaults to <username>@kytabdavra.uz
+```
+
+If the username already exists, that account is made an active, verified admin; its password is
+not changed, so a password changed later in the app survives restarts.
+
 ### 2. Start the stack
 
 ```bash

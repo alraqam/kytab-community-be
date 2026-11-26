@@ -34,6 +34,17 @@ export function sql(statement: string): string {
   ).trim();
 }
 
+const REDIS_CONTAINER = process.env.E2E_REDIS_CONTAINER ?? "bookclub-redis";
+
+/** Runs one redis-cli command in the dev Redis (password from the repo's root `.env`). */
+export function redis(...args: string[]): string {
+  return execFileSync(
+    "docker",
+    ["exec", REDIS_CONTAINER, "redis-cli", "-a", rootEnv.REDIS_PASSWORD ?? "", "--no-auth-warning", ...args],
+    { encoding: "utf8" },
+  ).trim();
+}
+
 export const userId = (username: string) => Number(sql(`select id from users where username='${username}'`));
 export const clubId = (name: string) => Number(sql(`select id from clubs where name='${name.replace(/'/g, "''")}' and not is_archived order by id limit 1`));
 /** Work id of a seed book by its number in the seed (editions use google_books_id "seed-gb-<n>"). */

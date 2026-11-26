@@ -3,6 +3,7 @@ from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.backend.catalog.books.schemas import PageResult
 from src.backend.catalog.books.schemas.author import GetAuthor
 from src.backend.catalog.books.schemas.genre import GetGenre
 from src.backend.catalog.books.schemas.series import GetSeries
@@ -54,3 +55,9 @@ class GetWork(BaseModel):
     series: list[GetSeries] = []
     created_at: datetime
     updated_at: datetime
+
+
+class BookSearchPage(PageResult[GetWork]):
+    """A page of /books/ results, plus whether "search more" can still bring books from Open Library."""
+
+    can_search_more: bool = False

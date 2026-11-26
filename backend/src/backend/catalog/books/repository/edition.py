@@ -237,3 +237,54 @@ class EditionRepository:
             stmt = filters.filter(stmt)
             stmt = filters.sort(stmt)
         return await paginate(self.session, stmt, page_request)
+
+    async def get_editions_by_open_library_ids(
+            self,
+            open_library_ids: list[str],
+    ) -> list[Edition]:
+        """Fetches the editions with any of the given Open Library IDs, in one query.
+
+        Args:
+            open_library_ids: Open Library ID strings.
+
+        Returns:
+            List of matching Edition instances.
+        """
+        if not open_library_ids:
+            return []
+        stmt = select(Edition).where(Edition.open_library_id.in_(open_library_ids))
+        return list((await self.session.execute(stmt)).scalars().all())
+
+    async def get_editions_by_isbns(
+            self,
+            isbns: list[str],
+    ) -> list[Edition]:
+        """Fetches the editions with any of the given ISBNs, oldest first, in one query.
+
+        Args:
+            isbns: ISBN strings.
+
+        Returns:
+            List of matching Edition instances ordered by ID (the first per ISBN is the oldest match).
+        """
+        if not isbns:
+            return []
+        stmt = select(Edition).where(Edition.isbn.in_(isbns)).order_by(Edition.id)
+        return list((await self.session.execute(stmt)).scalars().all())
+
+    async def get_existing_google_ids(
+            self,
+            google_books_ids: list[str],
+    ) -> set[str]:
+        """Returns which of the given Google Books IDs already belong to an edition, in one query.
+
+        Args:
+            google_books_ids: Google Books volume IDs.
+
+        Returns:
+            The subset of IDs already stored.
+        """
+        if not google_books_ids:
+            return set()
+        stmt = select(Edition.google_books_id).where(Edition.google_books_id.in_(google_books_ids))
+        return set((await self.session.execute(stmt)).scalars().all())

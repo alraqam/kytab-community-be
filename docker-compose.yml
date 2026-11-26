@@ -124,7 +124,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: api
-    command: python -m uvicorn src.backend.main:app --host 0.0.0.0 --port 8000 --reload
+    # Creates the default admin from DEFAULT_ADMIN_* in backend/.env (no-op when unset), then starts the API.
+    command: sh -c "python scripts/create_default_admin.py; exec python -m uvicorn src.backend.main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
       - "8000:8000"
     env_file: ./backend/.env

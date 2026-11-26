@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PASSWORD, sql, watch } from "./helpers";
+import { freshUser, PASSWORD, sql, watch } from "./helpers";
 
 test("register, verify, sign in by email, keep the session, sign out", async ({ page }) => {
   const w = watch(page);
@@ -58,5 +58,35 @@ test("register, verify, sign in by email, keep the session, sign out", async ({ 
 
   // The 401s from the broken token and the 403 from the unverified sign-in are expected.
   w.problems.splice(0, w.problems.length, ...w.problems.filter((p) => !/ 401$/.test(p)));
+  w.check();
+});
+
+test("legal documents can be read before accepting them", async ({ page, request }) => {
+  const w = watch(page);
+  const username = await freshUser(request, "consent");
+  await page.goto("/kirish");
+  await page.fill('input[name="username"]', username);
+  await page.fill('input[name="password"]', PASSWORD);
+  await page.click('button[type="submit"]');
+  await page.waitForURL((u) => !u.pathname.startsWith("/kirish"), { timeout: 15_000 });
+  const consent = page.getByRole("dialog").filter({ hasText: "roziman" });
+  await expect(consent).toBeVisible();
+
+  await test.step("the document opened from the dialog is readable, with a bar to accept", async () => {
+    const [doc] = await Promise.all([page.context().waitForEvent("page"), consent.getByRole("link", { name: /Foydalanish shartlari/ }).click()]);
+    await doc.waitForLoadState("networkidle");
+    await expect(doc.getByRole("dialog")).toHaveCount(0);
+    const bar = doc.getByRole("region", { name: "Shartlarni qabul qilish" });
+    await expect(bar).toBeVisible();
+
+    await bar.getByRole("button", { name: "Qabul qilish" }).click();
+    const dialog = doc.getByRole("dialog").filter({ hasText: "roziman" });
+    await dialog.locator('input[type="checkbox"]').first().check({ force: true });
+    await dialog.getByRole("button", { name: "Qabul qilaman" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(bar).toHaveCount(0);
+  });
+
+  await expect.poll(() => sql(`select count(*) from consent_records c join users u on u.id=c.user_id where u.username='${username}'`)).toBe("2");
   w.check();
 });

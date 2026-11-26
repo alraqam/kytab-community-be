@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_ID: str
     APPLE_CLIENT_ID: str
 
+    # Default admin, created on API startup by scripts/create_default_admin.py when username and
+    # password are set. The email defaults to <username>@kytabdavra.uz.
+    DEFAULT_ADMIN_USERNAME: str | None = None
+    DEFAULT_ADMIN_PASSWORD: str | None = None
+    DEFAULT_ADMIN_EMAIL: str | None = None
+
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env"
     )

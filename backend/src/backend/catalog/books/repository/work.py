@@ -1,11 +1,12 @@
 from dataclasses import dataclass
 
-from sqlalchemy import select, update, delete, func, or_, false
+from sqlalchemy import select, update, delete, func, or_, false, case
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.catalog.books.models.book import Work, Edition, WorkAuthor, WorkGenre, WorkSeries, Author, Genre, Series
 from src.backend.catalog.books.schemas import PageRequest
 from src.backend.catalog.books.schemas.work import BookSort
+from src.backend.catalog.books.services.languages import PREFERRED_LANGUAGES
 from src.backend.core.pagination import paginate
 from src.backend.catalog.librarian.models.librarian import LibrarianSubmission
 from src.backend.clubs.reading_session.models.reading_session import ReadingSession
@@ -136,63 +137,144 @@ class WorkRepository:
         elif sort == BookSort.rating:
             stmt = stmt.order_by(Work.average_rating.desc().nulls_last(), Work.ratings_count.desc())
         else:
+            shelved = select(func.count(ShelfItem.id)).where(ShelfItem.work_id == Work.id).correlate(Work).scalar_subquery()
             if term:
-                # Best matches first when searching; popularity breaks ties.
+                # Where the query matched decides first (title, then author, ...), then the language
+                # (Uzbek, Russian, English, others), then popularity.
+                stmt = stmt.order_by(self._match_tier(term))
+            stmt = stmt.order_by(self._language_rank(), self._popularity(shelved).desc())
+            if term:
+                # Equally popular (e.g. both new): the title closest to the whole query wins.
                 stmt = stmt.order_by(
-                    self._relevance(term).desc(),
-                    # Same word score: the title closest to the whole query wins ("Kunlar" before "Kunlar va ...").
                     func.similarity(func.kd_search_norm(term), func.kd_search_norm(Work.canonical_title)).desc(),
                 )
-            shelved = select(func.count(ShelfItem.id)).where(ShelfItem.work_id == Work.id).correlate(Work).scalar_subquery()
-            stmt = stmt.order_by(Work.ratings_count.desc(), shelved.desc())
+            stmt = stmt.order_by(Work.id)
         return await paginate(self.session, stmt, page_request)
+
+    async def count_title_or_author_matches(
+            self,
+            q: str,
+    ) -> int:
+        """Counts works whose title or author contains the query.
+
+        Typo-tolerant matches ("king" for "kingdom") and description, series or ISBN hits do not count:
+        they say little about whether the catalog has the books the person is looking for.
+
+        Args:
+            q: Search text.
+
+        Returns:
+            Number of matching works.
+        """
+        conditions = self._conditions(q.strip())
+        strong = or_(conditions["title"], conditions["author"])
+        return await self.session.scalar(select(func.count()).select_from(Work).where(strong))
 
     # Smallest pg_trgm word similarity that still counts as a match (catches one or two typos in a word).
     FUZZY_THRESHOLD = 0.5
-    # Shorter queries match by substring only: fuzzy matching on 1-3 letters returns noise.
+    # Shorter queries match only at the start of a word, without typos: on 1-3 letters fuzzy and
+    # mid-word matches return noise ("it" in "Hobbit").
     FUZZY_MIN_LENGTH = 4
+    # One rating or shelving on our platform counts as much as this many Open Library readers.
+    LOCAL_SIGNAL_WEIGHT = 10
 
     @classmethod
-    def _search_condition(cls, q: str):
-        """Builds the catalog search condition (FR-CAT-03).
+    def _conditions(cls, q: str) -> dict:
+        """The ways a work can match the query (FR-CAT-03), by name.
 
         Text is compared through kd_search_norm (case, Cyrillic/Latin, accents and apostrophes
-        normalized): a substring match on title, description, author, edition title or series;
-        a typo-tolerant pg_trgm match on title, author and series; and ISBNs with or without hyphens.
+        normalized): substring matches (word-start matches for short queries), typo-tolerant pg_trgm
+        matches on title, author and series, and ISBNs with or without hyphens. Conditions that do not
+        apply are false().
         """
         norm = func.kd_search_norm
         needle = norm(q)
-        pattern = func.concat("%", needle, "%")
+        fuzzy = len(q) >= cls.FUZZY_MIN_LENGTH
 
-        def matches(column, fuzzy: bool = True):
-            condition = norm(column).like(pattern)
-            if fuzzy and len(q) >= cls.FUZZY_MIN_LENGTH:
-                condition = or_(condition, func.word_similarity(needle, norm(column)) >= cls.FUZZY_THRESHOLD)
-            return condition
+        def like(column):
+            if fuzzy:
+                return norm(column).like(func.concat("%", needle, "%"))
+            # Normalized text is words separated by single spaces: a leading space marks a word start.
+            return func.concat(" ", norm(column)).like(func.concat("% ", needle, "%"))
+
+        def similar(column):
+            return func.word_similarity(needle, norm(column)) >= cls.FUZZY_THRESHOLD if fuzzy else false()
+
+        def by_author(condition):
+            return Work.id.in_(
+                select(WorkAuthor.work_id).join(Author, Author.id == WorkAuthor.author_id).where(condition(Author.name))
+            )
 
         digits = "".join(ch for ch in q if ch.isdigit() or ch in "xX")
         isbn_match = func.replace(Edition.isbn, "-", "").ilike(f"%{digits}%") if len(digits) >= 4 else false()
-        return or_(
-            matches(Work.canonical_title),
-            matches(Work.description, fuzzy=False),
-            Work.id.in_(select(WorkAuthor.work_id).join(Author, Author.id == WorkAuthor.author_id).where(matches(Author.name))),
-            Work.id.in_(select(Edition.work_id).where(or_(matches(Edition.title, fuzzy=False), isbn_match))),
-            Work.id.in_(select(WorkSeries.work_id).join(Series, Series.id == WorkSeries.series_id).where(matches(Series.name))),
+        return {
+            "exact_title": norm(Work.canonical_title) == needle,
+            "title": like(Work.canonical_title),
+            "author": by_author(like),
+            "title_fuzzy": similar(Work.canonical_title),
+            "author_fuzzy": by_author(similar),
+            "other": or_(
+                Work.id.in_(select(Edition.work_id).where(or_(like(Edition.title), isbn_match))),
+                Work.id.in_(
+                    select(WorkSeries.work_id).join(Series, Series.id == WorkSeries.series_id)
+                    .where(or_(like(Series.name), similar(Series.name)))
+                ),
+            ),
+            "description": like(Work.description),
+        }
+
+    @classmethod
+    def _search_condition(cls, q: str):
+        """Builds the catalog search condition (FR-CAT-03): any of the match conditions."""
+        conditions = cls._conditions(q)
+        return or_(*(condition for name, condition in conditions.items() if name != "exact_title"))
+
+    @classmethod
+    def _match_tier(cls, q: str):
+        """Where the query matched, best first: 0 exact title, 1 title, 2 author, 3 title with a typo,
+        4 author with a typo, 5 series / edition title / ISBN, 6 description only."""
+        conditions = cls._conditions(q)
+        return case(
+            (conditions["exact_title"], 0),
+            (conditions["title"], 1),
+            (conditions["author"], 2),
+            (conditions["title_fuzzy"], 3),
+            (conditions["author_fuzzy"], 4),
+            (conditions["other"], 5),
+            else_=6,
         )
 
     @staticmethod
-    def _relevance(q: str):
-        """How well a work matches the query: the best word similarity of its title or an author."""
-        norm = func.kd_search_norm
-        needle = norm(q)
-        best_author = (
-            select(func.max(func.word_similarity(needle, norm(Author.name))))
-            .join(WorkAuthor, WorkAuthor.author_id == Author.id)
-            .where(WorkAuthor.work_id == Work.id)
-            .correlate(Work)
-            .scalar_subquery()
-        )
-        return func.greatest(func.word_similarity(needle, norm(Work.canonical_title)), func.coalesce(best_author, 0))
+    def _language_rank():
+        """0 for books available in Uzbek, 1 Russian, 2 English, 3 any other or unknown."""
+        def available_in(code: str):
+            return or_(Work.primary_language == code, Work.languages.contains([code]))
+
+        return case(*((available_in(code), rank) for rank, code in enumerate(PREFERRED_LANGUAGES)),
+                    else_=len(PREFERRED_LANGUAGES))
+
+    @classmethod
+    def _popularity(cls, shelved):
+        """Open Library readers plus our own ratings and shelvings (weighted, as they are fewer)."""
+        return Work.external_popularity + cls.LOCAL_SIGNAL_WEIGHT * (func.coalesce(Work.ratings_count, 0) + shelved)
+
+    async def get_works_by_titles(
+            self,
+            titles: list[str],
+    ) -> list[Work]:
+        """Fetches works whose canonical title equals any of the titles (case-insensitive), in one query.
+
+        Args:
+            titles: Titles to match.
+
+        Returns:
+            List of matching Work instances (authors loaded).
+        """
+        lowered = list({title.strip().lower() for title in titles if title and title.strip()})
+        if not lowered:
+            return []
+        stmt = select(Work).where(func.lower(Work.canonical_title).in_(lowered))
+        return list((await self.session.execute(stmt)).scalars().all())
 
     async def get_works_by_title(
             self,

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, Checkbox, Modal, useToast } from "@/components/ui";
 import { api, type GetLegalDocument } from "@/lib/api";
@@ -71,6 +72,10 @@ export function ConsentGate() {
   const [{ docs: missing, updated }, setMissing] = useState<Missing>({ docs: [], updated: false });
   const [agreed, setAgreed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const pathname = usePathname();
+  // The documents open from this dialog (in a new tab): let them be read there, with a bar to accept.
+  const onDocumentPage = Object.values(DOC_PATH).includes(pathname);
+  const [acceptHere, setAcceptHere] = useState(false);
 
   useEffect(() => {
     if (status !== "authenticated" || !user) return;
@@ -105,42 +110,55 @@ export function ConsentGate() {
     }
   }
 
-  const open = status === "authenticated" && missing.length > 0;
+  const needed = status === "authenticated" && missing.length > 0;
+  const open = needed && (!onDocumentPage || acceptHere);
 
   return (
-    <Modal
-      open={open}
-      onClose={() => undefined}
-      dismissible={false}
-      size="sm"
-      title={updated ? "Shartlar yangilandi" : "Shartlarni qabul qiling"}
-      description="Davom etish uchun quyidagi hujjatlar bilan tanishib chiqing."
-      footer={
-        <>
-          <Button variant="secondary" onClick={() => void logout()}>
-            Chiqish
-          </Button>
-          <Button onClick={accept} disabled={!agreed} loading={saving}>
-            Qabul qilaman
-          </Button>
-        </>
-      }
-    >
-      <ul className="mb-5 flex flex-col gap-2">
-        {missing.map((d) => (
-          <li key={d.id}>
-            <Link
-              href={DOC_PATH[d.document_type]}
-              target="_blank"
-              className="flex items-center justify-between rounded-2xl bg-surface-muted px-4 py-3 text-[0.9375rem] font-semibold text-primary hover:bg-surface-sunken"
-            >
-              {DOC_LABEL[d.document_type]}
-              <span className="text-xs font-medium text-muted">{d.document_version}-versiya</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <Checkbox checked={agreed} onChange={setAgreed} label="Hujjatlarni o'qidim va roziman" />
-    </Modal>
+    <>
+      {needed && onDocumentPage && !acceptHere && (
+        <div role="region" aria-label="Shartlarni qabul qilish" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur">
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <p className="text-sm text-muted">Hujjatni o&apos;qib bo&apos;lgach, davom etish uchun shartlarni qabul qiling.</p>
+            <Button size="sm" onClick={() => setAcceptHere(true)}>
+              Qabul qilish
+            </Button>
+          </div>
+        </div>
+      )}
+      <Modal
+        open={open}
+        onClose={() => undefined}
+        dismissible={false}
+        size="sm"
+        title={updated ? "Shartlar yangilandi" : "Shartlarni qabul qiling"}
+        description="Davom etish uchun quyidagi hujjatlar bilan tanishib chiqing."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => void logout()}>
+              Chiqish
+            </Button>
+            <Button onClick={accept} disabled={!agreed} loading={saving}>
+              Qabul qilaman
+            </Button>
+          </>
+        }
+      >
+        <ul className="mb-5 flex flex-col gap-2">
+          {missing.map((d) => (
+            <li key={d.id}>
+              <Link
+                href={DOC_PATH[d.document_type]}
+                target="_blank"
+                className="flex items-center justify-between rounded-2xl bg-surface-muted px-4 py-3 text-[0.9375rem] font-semibold text-primary hover:bg-surface-sunken"
+              >
+                {DOC_LABEL[d.document_type]}
+                <span className="text-xs font-medium text-muted">{d.document_version}-versiya</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <Checkbox checked={agreed} onChange={setAgreed} label="Hujjatlarni o'qidim va roziman" />
+      </Modal>
+    </>
   );
 }

@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import func, select
 
 from src.backend.catalog.books.models.book import Author, Edition, Genre, Work, WorkAuthor
+from src.backend.catalog.books.services.external_catalog import OPEN_LIBRARY_PAGE_SIZE
 from src.backend.catalog.librarian.models.librarian import LibrarianSubmission
 from src.backend.clubs.voting.models.voting import PollCandidate, PollNomination, VotingPoll
 from src.backend.core.time import utcnow_naive
@@ -22,6 +23,7 @@ pytestmark = pytest.mark.integration
 
 API = "/api/v1"
 OPEN_LIBRARY = "https://openlibrary.org/search.json"
+OL_PAGE = OPEN_LIBRARY_PAGE_SIZE
 GOOGLE = "https://www.googleapis.com/books/v1/volumes/"
 
 
@@ -117,13 +119,260 @@ async def test_primary_edition_cover_is_the_work_cover(client, db_session):
     assert (await client.get(f"{API}/works/{work.id}")).json()["cover_url"] == "https://img/primary.jpg"
 
 
-async def test_search_matches_local_title_without_calling_open_library(client, db_session, block_outbound_http):
-    await factories.make_work(db_session, title="O'tkan kunlar")
+async def test_search_with_enough_local_title_matches_does_not_call_open_library(client, db_session, block_outbound_http):
+    for n in range(5):
+        await factories.make_work(db_session, title=f"O'tkan kunlar {n}")
     route = block_outbound_http.get(url__startswith=OPEN_LIBRARY)
 
     response = await client.get(f"{API}/books/", params={"q": "kunlar"})
 
-    assert [w["canonical_title"] for w in response.json()["items"]] == ["O'tkan kunlar"]
+    assert response.json()["total_items"] == 5
+    assert not route.called
+
+
+async def test_few_local_matches_still_bring_open_library_results(client, db_session, block_outbound_http):
+    await factories.make_work(db_session, title="Cruel Beauty")
+    mock_open_library(block_outbound_http, [ol_doc("/works/OL50W", title="The Cruel Prince", authors=["Holly Black"])])
+
+    titles = [w["canonical_title"] for w in (await client.get(f"{API}/books/", params={"q": "cruel"})).json()["items"]]
+
+    assert sorted(titles) == ["Cruel Beauty", "The Cruel Prince"]
+
+
+async def test_description_matches_do_not_stop_the_open_library_search(client, db_session, block_outbound_http):
+    await factories.make_work(db_session, title=f"Boshqa kitob", description="A cruel winter")
+    for n in range(5):
+        await factories.make_work(db_session, title=f"Kitob {n}", description="cruel")
+    mock_open_library(block_outbound_http, [ol_doc("/works/OL51W", title="The Cruel Prince", authors=["Holly Black"])])
+
+    items = (await client.get(f"{API}/books/", params={"q": "cruel"})).json()["items"]
+
+    assert items[0]["canonical_title"] == "The Cruel Prince"  # title match before description matches
+
+
+async def test_typo_tolerant_matches_do_not_stop_the_open_library_search(client, db_session, block_outbound_http):
+    for n in range(5):
+        await factories.make_work(db_session, title=f"King {n}")  # "king" is close to "kingdom", but not it
+    mock_open_library(block_outbound_http, [ol_doc("/works/OL52W", title="Crooked Kingdom", authors=["Leigh Bardugo"])])
+
+    items = (await client.get(f"{API}/books/", params={"q": "kingdom"})).json()["items"]
+
+    assert items[0]["canonical_title"] == "Crooked Kingdom"
+
+
+async def test_imported_book_keeps_its_languages_and_a_clean_description(client, db_session, block_outbound_http):
+    mock_open_library(block_outbound_http, [ol_doc(
+        "/works/OL53W", title="Bygone Days", language=["eng", "uzb", "rus", "ger"],
+        description="Novel by [Abdulla Qodiriy](https://openlibrary.org/authors/OL1A).\n\n----------\nContains:\n- [x](y)",
+    )])
+
+    await client.get(f"{API}/books/", params={"q": "bygone"})
+
+    work = await db_session.scalar(select(Work).where(Work.canonical_title == "Bygone Days"))
+    edition = await db_session.scalar(select(Edition).where(Edition.work_id == work.id))
+    assert work.languages == ["uz", "ru", "en", "de"]
+    assert (work.primary_language, edition.language) == ("en", "en")
+    assert work.description == "Novel by Abdulla Qodiriy."
+
+
+async def test_google_volume_language_is_the_edition_language(client, db_session, block_outbound_http):
+    mock_open_library(block_outbound_http, [ol_doc("/works/OL54W", title="O'tkan kunlar", id_google=["G54"], language=["uzb"])],
+                      google_status=200, google_json={"id": "G54", "volumeInfo": {"language": "uz", "description": "<p>Roman</p>"}})
+
+    await client.get(f"{API}/books/", params={"q": "kunlar"})
+
+    work = await db_session.scalar(select(Work).where(Work.canonical_title == "O'tkan kunlar"))
+    assert (work.primary_language, work.languages, work.description) == ("uz", ["uz"], "Roman")
+
+
+async def test_known_book_gets_its_languages_refreshed(client, db_session, block_outbound_http):
+    work = await factories.make_work(db_session, title="Dune", primary_language="en")
+    await factories.make_edition(db_session, work, open_library_id="/works/OL71W")
+    mock_open_library(block_outbound_http, [ol_doc("/works/OL71W", title="Dune", language=["eng", "rus"])])
+
+    await client.get(f"{API}/books/", params={"q": "dune"})
+
+    await db_session.refresh(work)
+    assert work.languages == ["ru", "en"]
+
+
+async def test_open_library_is_asked_once_per_query(client, block_outbound_http):
+    mock_open_library(block_outbound_http, [])
+
+    for q in ["Nothing here", "nothing  HERE", "nothing here"]:
+        assert (await client.get(f"{API}/books/", params={"q": q})).status_code == 200
+
+    assert block_outbound_http.routes[0].call_count == 1
+
+
+async def test_each_language_is_asked_separately(client, block_outbound_http):
+    mock_open_library(block_outbound_http, [])
+
+    await client.get(f"{API}/books/", params={"q": "nothing", "language": "eng"})
+    await client.get(f"{API}/books/", params={"q": "nothing", "language": "rus"})
+
+    assert block_outbound_http.routes[0].call_count == 2
+
+
+async def test_short_queries_do_not_call_open_library(client, block_outbound_http):
+    route = block_outbound_http.get(url__startswith=OPEN_LIBRARY)
+
+    assert (await client.get(f"{API}/books/", params={"q": "i"})).status_code == 200
+    assert not route.called
+
+
+async def test_two_letter_titles_are_looked_up_on_open_library(client, block_outbound_http):
+    mock_open_library(block_outbound_http, [ol_doc("/works/OL96W", title="It", authors=["Stephen King"])])
+
+    items = (await client.get(f"{API}/books/", params={"q": "it"})).json()["items"]
+
+    assert [w["canonical_title"] for w in items] == ["It"]
+    params = block_outbound_http.routes[0].calls.last.request.url.params
+    assert (params.get("title"), params.get("q")) == ("it", None)  # Open Library rejects q= under 3 characters
+
+
+async def test_open_library_result_saves_its_popularity_and_ranks_by_it(client, db_session, block_outbound_http):
+    mock_open_library(block_outbound_http, [
+        ol_doc("/works/OL60W", title="Cruel King", authors=["Rina Kent"], readinglog_count=391),
+        ol_doc("/works/OL61W", title="The Cruel Prince", authors=["Holly Black"], readinglog_count=5913),
+        ol_doc("/works/OL62W", title="Cruel Crown", authors=["Victoria Aveyard"], readinglog_count=88),
+    ])
+
+    titles = [w["canonical_title"] for w in (await client.get(f"{API}/books/", params={"q": "cruel"})).json()["items"]]
+
+    assert titles == ["The Cruel Prince", "Cruel King", "Cruel Crown"]
+    saved = await db_session.scalar(select(Work.external_popularity).where(Work.canonical_title == "The Cruel Prince"))
+    assert saved == 5913
+
+
+async def test_known_book_gets_its_popularity_refreshed(client, db_session, block_outbound_http):
+    work = await factories.make_work(db_session, title="Dune")
+    await factories.make_edition(db_session, work, open_library_id="/works/OL70W")
+    mock_open_library(block_outbound_http, [ol_doc("/works/OL70W", title="Dune", readinglog_count=1200)])
+
+    await client.get(f"{API}/books/", params={"q": "dune"})
+
+    await db_session.refresh(work)
+    assert work.external_popularity == 1200
+    assert await count(db_session, Work, Work.canonical_title == "Dune") == 1
+
+
+async def test_results_repeating_each_other_are_saved_once(client, db_session, block_outbound_http):
+    docs = [ol_doc("/works/OL80W", title="Twin", isbn=["111", "222"]), ol_doc("/works/OL81W", title="Twin copy", isbn=["222"])]
+    mock_open_library(block_outbound_http, docs)
+
+    response = await client.get(f"{API}/books/", params={"q": "twin"})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["total_items"] == 1
+
+
+async def test_many_isbns_do_not_mean_many_queries(client, db_session, block_outbound_http):
+    from sqlalchemy import event
+    statements = []
+    docs = [ol_doc(f"/works/OL9{n}W", title=f"Many {n}", isbn=[f"97800000{n}{i:04d}" for i in range(500)]) for n in range(3)]
+    mock_open_library(block_outbound_http, docs)
+    engine = db_session.bind.sync_engine
+    listener = lambda *args: statements.append(1)  # noqa: E731
+    event.listen(engine, "before_cursor_execute", listener)
+    try:
+        response = await client.get(f"{API}/books/", params={"q": "many"})
+    finally:
+        event.remove(engine, "before_cursor_execute", listener)
+
+    assert response.json()["total_items"] == 3
+    assert len(statements) < 60  # was one query per ISBN (1,500+)
+
+
+async def test_slow_google_does_not_block_saving(client, block_outbound_http):
+    block_outbound_http.get(url__startswith=OPEN_LIBRARY).mock(
+        return_value=httpx.Response(200, json={"docs": [ol_doc("/works/OL95W", title="Slow", id_google=["G9"], cover_i=7)]}))
+    block_outbound_http.get(url__startswith=GOOGLE).mock(side_effect=httpx.ReadTimeout("slow"))
+
+    items = (await client.get(f"{API}/books/", params={"q": "slow"})).json()["items"]
+
+    assert [(w["canonical_title"], w["cover_url"]) for w in items] == [("Slow", "https://covers.openlibrary.org/b/id/7-L.jpg")]
+
+
+def mock_open_library_pages(router, pages: dict[int, list[dict]], num_found: int):
+    """Open Library answering page N with pages[N] (empty past the end) and a fixed numFound."""
+    def answer(request):
+        page = int(request.url.params.get("page", "1"))
+        return httpx.Response(200, json={"docs": pages.get(page, []), "numFound": num_found})
+    route = router.get(url__startswith=OPEN_LIBRARY).mock(side_effect=answer)
+    router.get(url__startswith=GOOGLE).mock(return_value=httpx.Response(404, json={}))
+    return route
+
+
+def page_of(prefix, page, n=None):
+    n = OL_PAGE if n is None else n
+    return [ol_doc(f"/works/{prefix}{page}x{i}W", title=f"{prefix} book {page}-{i}", authors=[f"{prefix} {page}-{i}"])
+            for i in range(n)]
+
+
+async def test_search_more_brings_the_next_open_library_page(client, block_outbound_http):
+    route = mock_open_library_pages(block_outbound_http, {1: page_of("Orbit", 1), 2: page_of("Orbit", 2)},
+                                    num_found=OL_PAGE * 2 + 5)
+
+    first = (await client.get(f"{API}/books/", params={"q": "orbit", "size": 100})).json()
+    more = (await client.get(f"{API}/books/", params={"q": "orbit", "size": 100, "more": "true"})).json()
+
+    assert (first["total_items"], first["can_search_more"]) == (OL_PAGE, True)
+    assert (more["total_items"], more["can_search_more"]) == (OL_PAGE * 2, True)
+    assert [call.request.url.params["page"] for call in route.calls] == ["1", "2"]
+
+
+async def test_search_more_works_when_the_catalog_had_enough_matches(client, db_session, block_outbound_http):
+    for n in range(5):
+        await factories.make_work(db_session, title=f"Orbit local {n}")
+    route = mock_open_library_pages(block_outbound_http, {1: page_of("Orbit", 1, n=3)}, num_found=3)
+
+    first = (await client.get(f"{API}/books/", params={"q": "orbit"})).json()
+    more = (await client.get(f"{API}/books/", params={"q": "orbit", "more": "true"})).json()
+
+    assert (first["total_items"], first["can_search_more"]) == (5, True)
+    assert (more["total_items"], more["can_search_more"]) == (8, False)  # Open Library has no more
+    assert route.call_count == 1
+
+
+async def test_search_more_skips_a_page_of_known_books(client, block_outbound_http):
+    route = mock_open_library_pages(block_outbound_http, {1: page_of("Orbit", 1), 2: page_of("Orbit", 1), 3: page_of("Orbit", 3)},
+                                    num_found=OL_PAGE * 4)
+
+    await client.get(f"{API}/books/", params={"q": "orbit", "size": 100})
+    more = (await client.get(f"{API}/books/", params={"q": "orbit", "size": 100, "more": "true"})).json()
+
+    assert more["total_items"] == OL_PAGE * 2
+    assert [call.request.url.params["page"] for call in route.calls] == ["1", "2", "3"]
+
+
+async def test_search_more_stops_after_five_pages(client, block_outbound_http):
+    route = mock_open_library_pages(block_outbound_http, {n: page_of("Orbit", n) for n in range(1, 8)}, num_found=500)
+
+    body = (await client.get(f"{API}/books/", params={"q": "orbit", "size": 200})).json()
+    for _ in range(6):
+        body = (await client.get(f"{API}/books/", params={"q": "orbit", "size": 200, "more": "true"})).json()
+
+    assert (body["total_items"], body["can_search_more"]) == (OL_PAGE * 5, False)
+    assert route.call_count == 5
+
+
+async def test_search_more_when_open_library_is_down_keeps_the_button(client, db_session, block_outbound_http):
+    await factories.make_work(db_session, title="Orbit local")
+    block_outbound_http.get(url__startswith=OPEN_LIBRARY).mock(side_effect=httpx.ConnectTimeout("down"))
+
+    body = (await client.get(f"{API}/books/", params={"q": "orbit", "more": "true"})).json()
+
+    assert (body["total_items"], body["can_search_more"]) == (1, True)
+
+
+async def test_no_search_more_for_genre_filters_or_one_letter(client, db_session, block_outbound_http):
+    route = block_outbound_http.get(url__startswith=OPEN_LIBRARY)
+
+    with_genre = (await client.get(f"{API}/books/", params={"q": "orbit", "genre": "roman", "more": "true"})).json()
+    one_letter = (await client.get(f"{API}/books/", params={"q": "o", "more": "true"})).json()
+
+    assert (with_genre["can_search_more"], one_letter["can_search_more"]) == (False, False)
     assert not route.called
 
 
@@ -158,10 +407,16 @@ async def test_search_miss_caches_open_library_result(client, db_session, block_
     assert await count(db_session, Edition, Edition.isbn == "9780441013593") == 1
 
 
-async def test_open_library_outage_is_503(client, block_outbound_http):
-    block_outbound_http.get(url__startswith=OPEN_LIBRARY).mock(side_effect=httpx.ConnectTimeout("down"))
+async def test_open_library_outage_returns_catalog_results_and_retries_later(client, db_session, block_outbound_http):
+    await factories.make_work(db_session, title="Local nothing")
+    route = block_outbound_http.get(url__startswith=OPEN_LIBRARY).mock(side_effect=httpx.ConnectTimeout("down"))
 
-    assert (await client.get(f"{API}/books/", params={"q": "nothing"})).status_code == 503
+    response = await client.get(f"{API}/books/", params={"q": "nothing"})
+
+    assert response.status_code == 200, response.text
+    assert [w["canonical_title"] for w in response.json()["items"]] == ["Local nothing"]
+    await client.get(f"{API}/books/", params={"q": "nothing"})
+    assert route.call_count == 2  # a failed lookup is not remembered
 
 
 async def test_results_sharing_a_google_volume_do_not_break_search(client, block_outbound_http):

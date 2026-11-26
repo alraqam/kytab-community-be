@@ -6,7 +6,7 @@ import { starBucket } from "@/lib/library/catalog";
 import { STATUS_ORDER } from "@/lib/library/labels";
 import { ApiError, request, tokens } from "./http";
 import type { LibraryApi } from "./library-contract";
-import { CATALOG_PAGE_MAX, type PageResult } from "./types";
+import { CATALOG_PAGE_MAX, type BookSearchPage, type PageResult } from "./types";
 import type {
   AuthUser,
   BookListItem,
@@ -221,14 +221,20 @@ async function clubsReadingNow(): Promise<Map<number, string>> {
 
 export const realLibraryApi: LibraryApi = {
   books: {
-    async list({ q, genre, sort = "popular", page = 1, size = 10 }) {
+    async list({ q, genre, sort = "popular", page = 1, size = 10, more = false }) {
       const term = q?.trim();
       // The backend searches (title, author, ISBN, series), filters by genre, sorts and pages.
-      // /books/ also falls back to Open Library when a search finds nothing in the catalog.
-      const result = await request<PageResult<GetWork>>(term ? "/books/" : "/works/", {
-        query: { q: term || undefined, genre: genre || undefined, sort, page, size },
+      // /books/ also brings Open Library results when the catalog has few matches; `more` asks for the next ones.
+      const result = await request<BookSearchPage<GetWork> | PageResult<GetWork>>(term ? "/books/" : "/works/", {
+        query: { q: term || undefined, genre: genre || undefined, sort, page, size, more: (term && more) || undefined },
       });
-      return { items: withRatings(result.items), page: result.page, total_items: result.total_items, has_next_page: result.has_next_page };
+      return {
+        items: withRatings(result.items),
+        page: result.page,
+        total_items: result.total_items,
+        has_next_page: result.has_next_page,
+        can_search_more: "can_search_more" in result && result.can_search_more,
+      };
     },
     async get(workId) {
       const [work, edition, reviews, shelved] = await Promise.all([

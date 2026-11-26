@@ -98,3 +98,70 @@ async def test_best_match_comes_first(client, db_session):
     await factories.make_work(db_session, title="Kunlar")
 
     assert (await search(client, "kunlar"))[0] == "Kunlar"
+
+
+async def test_title_matches_come_before_author_and_description_matches(client, db_session):
+    await factories.make_work(db_session, title="Winter tales", description="A cruel winter", external_popularity=9000)
+    await with_author(db_session, "Some novel", "Cruella Writer")
+    await factories.make_work(db_session, title="The Cruel Prince")
+
+    assert await search(client, "cruel") == ["The Cruel Prince", "Some novel", "Winter tales"]
+
+
+async def test_exact_title_comes_before_more_popular_longer_titles(client, db_session):
+    await factories.make_work(db_session, title="Dune Messiah", external_popularity=500)
+    await factories.make_work(db_session, title="Dune")
+
+    assert (await search(client, "dune"))[0] == "Dune"
+
+
+async def test_within_a_tier_popular_books_come_first(client, db_session, user):
+    await factories.make_work(db_session, title="Cruel Crown", external_popularity=88)
+    await factories.make_work(db_session, title="The Cruel Prince", external_popularity=5913)
+    rated = await factories.make_work(db_session, title="Cruel King", external_popularity=0)
+    for n in range(3):
+        reader = await factories.make_user(db_session)
+        await factories.make_review(db_session, reader, rated, rating=5.0)
+
+    # 3 ratings x 10 = 30 < 88: Open Library readers still decide here.
+    assert await search(client, "cruel") == ["The Cruel Prince", "Cruel Crown", "Cruel King"]
+
+
+async def test_popular_listing_uses_open_library_readers(client, db_session):
+    await factories.make_work(db_session, title="Less known", external_popularity=3)
+    await factories.make_work(db_session, title="Well known", external_popularity=3000)
+
+    items = (await client.get(f"{API}/works/", params={"sort": "popular"})).json()["items"]
+
+    assert [w["canonical_title"] for w in items][:2] == ["Well known", "Less known"]
+
+
+async def test_short_queries_match_at_word_start_only(client, db_session):
+    await factories.make_work(db_session, title="It")
+    await factories.make_work(db_session, title="The Hobbit")
+    await factories.make_work(db_session, title="Tithe")
+    await factories.make_work(db_session, title="Italian stories")
+
+    assert await search(client, "it") == ["It", "Italian stories"]
+
+
+async def test_short_prefix_still_finds_while_typing(client, db_session):
+    await factories.make_work(db_session, title="Dune")
+
+    assert await search(client, "Du") == ["Dune"]
+
+
+async def test_uzbek_then_russian_then_english_books_come_first(client, db_session):
+    await factories.make_work(db_session, title="Kecha german", primary_language="de", external_popularity=9000)
+    await factories.make_work(db_session, title="Kecha english", primary_language="en", external_popularity=5000)
+    await factories.make_work(db_session, title="Kecha rus", primary_language="en", languages=["ru", "en"], external_popularity=10)
+    await factories.make_work(db_session, title="Kecha o'zbek", primary_language="uz")
+
+    assert await search(client, "kecha") == ["Kecha o'zbek", "Kecha rus", "Kecha english", "Kecha german"]
+
+
+async def test_language_comes_after_where_the_query_matched(client, db_session):
+    await with_author(db_session, "Boshqa kitob", "Kecha Muallif")
+    await factories.make_work(db_session, title="Kecha", primary_language="en")
+
+    assert (await search(client, "kecha"))[0] == "Kecha"  # a title match beats an author match, whatever the language

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, BookPlus, Check, ChevronDown, ListFilter, Search, SearchX, SlidersHorizontal, Users, X } from "lucide-react";
+import { BookPlus, Check, ChevronDown, ListFilter, Search, SearchX, SlidersHorizontal, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -14,7 +14,7 @@ import { useShelfStatuses } from "@/lib/library/use-statuses";
 import { BookCard, BookCardSkeleton } from "./book-card";
 import { StatusMenu } from "./status-menu";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 20;
 
 const SORTS: { value: BookSort; label: string }[] = [
   { value: "popular", label: "Mashhur" },
@@ -36,12 +36,15 @@ export function BooksPage() {
   const [query, setQuery] = useState(q);
   const [pages, setPages] = useState(1);
   const [filters, setFilters] = useState(false);
+  const [searchingMore, setSearchingMore] = useState(false);
+  const [moreNote, setMoreNote] = useState<string | null>(null);
   const filterKey = `${q}|${genre}|${sort}`;
   const [shownKey, setShownKey] = useState(filterKey);
   if (shownKey !== filterKey) {
     // New search or filter: start again from the first page.
     setShownKey(filterKey);
     setPages(1);
+    setMoreNote(null);
   }
 
   const genres = useQuery(() => api.genres.list(), []);
@@ -51,6 +54,24 @@ export function BooksPage() {
     [q, genre, sort, pages],
   );
   const { statusOf, set } = useShelfStatuses();
+
+  /** "Boshqa kitoblarni izlash": the backend brings the next Open Library results into the catalog. */
+  async function searchMore() {
+    const before = result.data?.total_items ?? 0;
+    setSearchingMore(true);
+    setMoreNote(null);
+    try {
+      const found = await api.library.books.list({ q, sort, page: 1, size: PAGE_SIZE * (pages + 1), more: true });
+      if (found.total_items > before) setPages((p) => p + 1);
+      else if (found.can_search_more) setMoreNote("Hozircha yangi kitob topilmadi. Birozdan keyin yana urinib ko'ring.");
+      else setMoreNote("Boshqa kitob topilmadi.");
+      result.reload();
+    } catch {
+      setMoreNote("Hozir izlab bo'lmadi. Birozdan keyin qayta urinib ko'ring.");
+    } finally {
+      setSearchingMore(false);
+    }
+  }
 
   function update(patch: { q?: string; janr?: string; saralash?: BookSort }) {
     const next = new URLSearchParams(params.toString());
@@ -76,9 +97,6 @@ export function BooksPage() {
             <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-5xl">Kitoblar</h1>
             <p className="mt-2 text-base text-muted">Kitob haqida o&apos;qing, javoningizga qo&apos;shing yoki klub bilan birga o&apos;qing.</p>
           </div>
-          <ButtonLink href="/javon" variant="soft" size="md" leftIcon={<Bookmark className="size-4" />}>
-            Mening javonim
-          </ButtonLink>
         </div>
 
         <form
@@ -203,9 +221,19 @@ export function BooksPage() {
               title="Hech narsa topilmadi"
               description={q ? "Boshqa so'z bilan qidirib ko'ring yoki kitobni katalogga qo'shishni taklif qiling." : "Bu janrda hozircha kitob yo'q."}
               action={
-                <ButtonLink href={q ? `/kitoblar/yangi?nomi=${encodeURIComponent(q)}` : "/kitoblar/yangi"} variant="primary" leftIcon={<BookPlus className="size-4" />}>
-                  Kitob taklif qilish
-                </ButtonLink>
+                <div className="flex flex-col items-center gap-3">
+                  <div className="flex flex-wrap justify-center gap-3">
+                    {data.can_search_more && (
+                      <Button variant="white" className="text-ink" loading={searchingMore} leftIcon={<Search className="size-4" />} onClick={searchMore}>
+                        Boshqa kitoblarni izlash
+                      </Button>
+                    )}
+                    <ButtonLink href={q ? `/kitoblar/yangi?nomi=${encodeURIComponent(q)}` : "/kitoblar/yangi"} variant="primary" leftIcon={<BookPlus className="size-4" />}>
+                      Kitob taklif qilish
+                    </ButtonLink>
+                  </div>
+                  {moreNote && <p role="status" className="text-sm text-muted">{moreNote}</p>}
+                </div>
               }
             />
           ) : (
@@ -223,11 +251,21 @@ export function BooksPage() {
                   ))}
                 </ul>
                 <div className="mt-8 flex flex-col items-center gap-4">
-                  {data.has_next_page && (
+                  {data.has_next_page ? (
                     <Button variant="white" size="lg" className="text-ink" loading={result.loading} onClick={() => setPages((p) => p + 1)}>
                       Yana ko&apos;rsatish
                     </Button>
+                  ) : (
+                    data.can_search_more && (
+                      <div className="flex flex-col items-center gap-2 text-center">
+                        <p className="text-sm text-muted">Katalogdagi barcha natijalar ko&apos;rsatildi.</p>
+                        <Button variant="white" size="lg" className="text-ink" loading={searchingMore} leftIcon={<Search className="size-4" />} onClick={searchMore}>
+                          Boshqa kitoblarni izlash
+                        </Button>
+                      </div>
+                    )
                   )}
+                  {moreNote && <p role="status" className="text-sm text-muted">{moreNote}</p>}
                   <p className="text-sm text-muted">
                     Kerakli kitob yo&apos;qmi?{" "}
                     <Link href="/kitoblar/yangi" className="font-semibold text-primary hover:underline">
